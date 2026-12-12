@@ -183,6 +183,17 @@
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
 
+  .mic{
+    width:42px;height:42px;border-radius:15px;flex:none;display:grid;place-items:center;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--muted);transition:.15s;
+  }
+  .mic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .mic.rec{background:var(--red);border-color:transparent;color:#2a0b0b;animation:pulse 1.2s infinite}
+  .mic.wait{opacity:.6;pointer-events:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,107,107,.5)}70%{box-shadow:0 0 0 10px rgba(255,107,107,0)}100%{box-shadow:0 0 0 0 rgba(255,107,107,0)}}
+  .icon-btn.on{color:var(--accent);border-color:#356b52;background:var(--accent-soft)}
+  .act.playing{color:var(--accent)}
+
   @media (min-width:700px){
     #chat{padding:26px 20px 10px}
     .chips{grid-template-columns:repeat(4,1fr)}
@@ -198,6 +209,9 @@
     <h1>Cyber Yas</h1>
     <p><span class="dot" id="dot"></span><span id="status-text">جاري الاتصال…</span></p>
   </div>
+  <button class="icon-btn" id="voice-toggle" aria-label="الرد بالصوت">
+    <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+  </button>
   <button class="icon-btn" id="new-chat" aria-label="محادثة جديدة">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
   </button>
@@ -211,6 +225,9 @@
 <div class="composer">
   <div class="box">
     <textarea id="input" rows="1" placeholder="اكتب رسالتك…" dir="auto" enterkeyhint="send"></textarea>
+    <button class="mic" id="mic" aria-label="تكلم">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
     <button class="send" id="send" aria-label="إرسال" disabled>
       <svg viewBox="0 0 24 24" id="send-icon"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
     </button>
@@ -329,7 +346,9 @@ function paintAI(m, live){
   else b.innerHTML = md(m.content) + (live ? `<span class="cursor"></span>` : "");
   const a = r.querySelector(".actions");
   if (!live && m.content && !m.error) {
-    a.innerHTML = `<button class="act" data-a="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>نسخ</button>`;
+    a.innerHTML = `<button class="act" data-a="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>نسخ</button>
+      <button class="act" data-a="listen"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>استمع</button>`;
+    a.querySelector('[data-a="listen"]').onclick = e => { unlockAudio(); speak(m.content, e.currentTarget); };
     a.querySelector('[data-a="copy"]').onclick = () => {
       (navigator.clipboard ? navigator.clipboard.writeText(m.content) : Promise.reject()).then(()=>toast("تم النسخ")).catch(()=>toast("ما قدرت أنسخ"));
     };
@@ -382,7 +401,7 @@ input.addEventListener("keydown", e => {
   const touch = matchMedia("(pointer:coarse)").matches;
   if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); send(); }
 });
-sendBtn.onclick = () => busy ? stopGen() : send();
+sendBtn.onclick = () => { unlockAudio(); busy ? stopGen() : send(); };
 
 /* ---- Chat logic ---- */
 async function send(){
@@ -411,6 +430,7 @@ function startGen(ai){
 }
 function endGen(ai){
   clearInterval(timer); busy = false; controller = null; activeJob = null;
+  if (voiceOn && !ai.error && ai.content && ai.stats !== "انوقف") speak(ai.content);
   delete ai.job;
   paintAI(ai, false); updateSend(); save(); toBottom();
 }
@@ -523,14 +543,116 @@ const openSheet = v => document.getElementById("settings").classList.toggle("ope
 $("open-settings").onclick = () => openSheet(true);
 $("scrim").onclick = () => openSheet(false);
 $("test-btn").onclick = check;
-$("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("انحفظ الرابط"); openSheet(false); check(); };
+$("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("انحفظ الرابط"); openSheet(false); check(); loadCaps(); };
 $("new-chat").onclick = () => {
   if (busy) { stopGen(); activeJob = null; }
   messages = []; save(); renderEmpty(); toast("محادثة جديدة");
 };
 
+/* ---- الصوت: نطق الرد + الكلام بدل الكتابة ---- */
+let actx = null, voiceOn = store.get("cys_voice") === "1", caps = { tts:false, stt:false };
+let playing = null, playingBtn = null;
+function unlockAudio(){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+  } catch(_) {}
+}
+function paintVoiceBtn(){ $("voice-toggle").classList.toggle("on", voiceOn); $("wave").style.opacity = voiceOn ? 1 : .25; }
+$("voice-toggle").onclick = () => {
+  unlockAudio(); voiceOn = !voiceOn; store.set("cys_voice", voiceOn ? "1" : "0"); paintVoiceBtn();
+  if (!voiceOn) stopSpeak();
+  toast(voiceOn ? "الردود بتنقرى بالصوت" : "الصوت مطفّي");
+};
+paintVoiceBtn();
+
+async function loadCaps(){
+  try { const r = await fetch(`${baseUrl()}/cys/health`, { cache:"no-store" }); if (r.ok) caps = await r.json(); } catch(_) {}
+}
+function stopSpeak(){
+  try { playing && playing.stop && playing.stop(); } catch(_) {}
+  try { speechSynthesis.cancel(); } catch(_) {}
+  playing = null; if (playingBtn) playingBtn.classList.remove("playing"); playingBtn = null;
+}
+function plain(t){ return t.replace(/```[\s\S]*?```/g," ").replace(/[`*_#>|]/g," ").replace(/\s+/g," ").trim().slice(0,2000); }
+async function speak(text, btn){
+  const same = btn && btn === playingBtn; stopSpeak(); if (same) return;
+  if (btn) { playingBtn = btn; btn.classList.add("playing"); }
+  const done = () => { if (playingBtn === btn && btn) btn.classList.remove("playing"); if (playingBtn === btn) playingBtn = null; };
+  if (caps.tts && actx) {
+    try {
+      const r = await fetch(`${baseUrl()}/cys/tts`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ text: plain(text) }) });
+      if (!r.ok) throw new Error();
+      const buf = await actx.decodeAudioData(await r.arrayBuffer());
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
+      src.onended = done; playing = src; src.start(); return;
+    } catch(_) {}
+  }
+  try {  // احتياط: صوت الجوال نفسه
+    const u = new SpeechSynthesisUtterance(plain(text)); u.lang = "ar-SA";
+    const v = speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang)); if (v) u.voice = v;
+    u.onend = done; playing = { stop(){ speechSynthesis.cancel(); } }; speechSynthesis.speak(u);
+  } catch(_) { done(); toast("الصوت مو متاح هنا"); }
+}
+
+// تسجيل الكلام → WAV 16kHz → السيرفر يحوله نص
+let rec = null, recChunks = [], recTimer = null, recog = null;
+const micBtn = $("mic");
+function micState(s){ micBtn.classList.toggle("rec", s === "rec"); micBtn.classList.toggle("wait", s === "wait");
+  input.placeholder = s === "rec" ? "أسمعك… اضغط المايك إذا خلصت" : s === "wait" ? "أحوّل كلامك لنص…" : "اكتب رسالتك…"; }
+function wav16(samples){
+  const b = new ArrayBuffer(44 + samples.length*2), v = new DataView(b), w = (o,s) => [...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,"RIFF"); v.setUint32(4,36+samples.length*2,true); w(8,"WAVE"); w(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,"data"); v.setUint32(40,samples.length*2,true);
+  for (let i=0;i<samples.length;i++){ const x=Math.max(-1,Math.min(1,samples[i])); v.setInt16(44+i*2, x<0?x*0x8000:x*0x7fff, true); }
+  return new Blob([b], { type:"audio/wav" });
+}
+async function toWav(blob){
+  const ab = await blob.arrayBuffer();
+  const decoded = await new Promise((res, rej) => actx.decodeAudioData(ab, res, rej));
+  const off = new OfflineAudioContext(1, Math.ceil(decoded.duration*16000), 16000);
+  const s = off.createBufferSource(); s.buffer = decoded; s.connect(off.destination); s.start();
+  return wav16((await off.startRendering()).getChannelData(0));
+}
+function browserListen(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("الاستماع مو متاح على هالجهاز"); return; }
+  recog = new SR(); recog.lang = "ar-SA"; recog.interimResults = true; recog.continuous = false;
+  recog.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(""); autosize(); };
+  recog.onend = () => { micState(""); recog = null; if (input.value.trim()) send(); };
+  recog.onerror = () => { micState(""); };
+  micState("rec"); recog.start();
+}
+micBtn.onclick = async () => {
+  unlockAudio(); stopSpeak();
+  if (recog) { recog.stop(); return; }
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  if (busy) return;
+  if (!caps.stt || !window.MediaRecorder || !navigator.mediaDevices) return browserListen();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    rec = new MediaRecorder(stream); recChunks = [];
+    rec.ondataavailable = e => e.data.size && recChunks.push(e.data);
+    rec.onstop = async () => {
+      clearTimeout(recTimer); stream.getTracks().forEach(t => t.stop()); micState("wait");
+      try {
+        const wav = await toWav(new Blob(recChunks, { type: rec.mimeType || "audio/mp4" }));
+        const r = await fetch(`${baseUrl()}/cys/stt`, { method:"POST", headers:{"Content-Type":"audio/wav"}, body: wav });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        micState("");
+        if (d.text) { input.value = d.text; autosize(); send(); } else toast("ما سمعت شي، جرّب مرة ثانية");
+      } catch(_) { micState(""); toast("ما قدرت أحوّل الصوت"); }
+    };
+    rec.start(); micState("rec");
+    recTimer = setTimeout(() => rec && rec.state === "recording" && rec.stop(), 60000);
+  } catch(_) { micState(""); toast("اسمح للصفحة تستخدم المايك"); }
+};
+
 renderAll();
 check();
+loadCaps();
 // إذا فيه رد كان شغّال لما سكّرت الصفحة، نكمّله من السيرفر
 (function resume(){
   const last = messages[messages.length-1];
