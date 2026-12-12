@@ -1,669 +1,471 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Cys AI">
-    <title>Cys AI | مساعد الذكاء الاصطناعي</title>
-    <style>
-        :root {
-            --bg-main: #0b0f17;
-            --bg-card: #131926;
-            --bg-input: #192132;
-            --border: #243044;
-            --accent: #3b82f6;
-            --accent-hover: #2563eb;
-            --green: #10b981;
-            --amber: #f59e0b;
-            --red: #ef4444;
-            --text: #f1f5f9;
-            --text-muted: #94a3b8;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a0e0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CYS">
+<title>CYS | Cyber Yas System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e0c; --panel:#111714; --panel-2:#161e1a; --line:#24302a;
+    --text:#e8efe9; --muted:#8a9a90; --dim:#5d6b63;
+    --accent:#3ddc97; --accent-ink:#062014; --accent-soft:rgba(61,220,151,.12);
+    --amber:#f2b84b; --red:#ff6b6b;
+    --r:18px;
+    --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+    --font:"IBM Plex Sans Arabic",-apple-system,"Segoe UI",Tahoma,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--font);
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    background-image:
+      linear-gradient(rgba(61,220,151,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(61,220,151,.035) 1px,transparent 1px);
+    background-size:28px 28px;
+  }
+  button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Helvetica, Arial, sans-serif;
-        }
+  /* ===== Header ===== */
+  header{
+    padding:calc(10px + var(--safe-t)) 14px 10px;
+    display:flex; align-items:center; gap:10px;
+    background:rgba(10,14,12,.88); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line); position:relative; z-index:5;
+  }
+  .logo{
+    width:38px;height:38px;border-radius:11px;flex:none;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,#1d2a23,#0f1512); border:1px solid #2c3b33;
+    font-family:var(--mono); font-size:12px; font-weight:500; color:var(--accent); letter-spacing:.5px;
+  }
+  .title{flex:1;min-width:0}
+  .title h1{font-size:16px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .title p{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none;box-shadow:0 0 0 3px rgba(242,184,75,.15)}
+  .dot.ok{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .dot.err{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.15)}
+  .icon-btn{
+    width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;
+    background:var(--panel);border:1px solid var(--line);transition:.15s;
+  }
+  .icon-btn:active{transform:scale(.94);background:var(--panel-2)}
+  .icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-        body {
-            background-color: var(--bg-main);
-            color: var(--text);
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-            overflow: hidden;
-        }
+  /* ===== Chat ===== */
+  #chat{
+    flex:1; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    padding:18px 14px 8px; scroll-behavior:smooth;
+  }
+  .wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 
-        /* الشريط العلوي */
-        header {
-            background-color: var(--bg-card);
-            border-bottom: 1px solid var(--border);
-            padding: 12px 18px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            justify-content: space-between;
-            align-items: center;
-        }
+  .empty{padding:9vh 6px 0;text-align:center}
+  .empty .big{
+    width:68px;height:68px;margin:0 auto 16px;border-radius:20px;display:grid;place-items:center;
+    background:radial-gradient(circle at 30% 25%,#24382d,#0f1512);border:1px solid #2f4237;
+    font-family:var(--mono);color:var(--accent);font-size:18px;
+  }
+  .empty h2{font-size:21px;font-weight:700;margin-bottom:6px}
+  .empty p{color:var(--muted);font-size:14px;margin-bottom:22px}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:right}
+  .chip{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:12px;font-size:13.5px;line-height:1.5;color:var(--text);transition:.15s;
+  }
+  .chip small{display:block;color:var(--dim);font-size:11.5px;margin-bottom:3px}
+  .chip:active{border-color:var(--accent);background:var(--panel-2)}
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
+  .row{display:flex;flex-direction:column;animation:in .22s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .row.user{align-items:flex-start}
+  .row.ai{align-items:stretch}
 
-        .status-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: var(--amber);
-            box-shadow: 0 0 8px var(--amber);
-            transition: all 0.3s ease;
-        }
-        .status-dot.ok {
-            background-color: var(--green);
-            box-shadow: 0 0 8px var(--green);
-        }
-        .status-dot.err {
-            background-color: var(--red);
-            box-shadow: 0 0 8px var(--red);
-        }
+  .bubble-user{
+    max-width:86%;background:var(--accent);color:var(--accent-ink);font-weight:500;
+    padding:10px 14px;border-radius:var(--r);border-top-right-radius:6px;
+    font-size:15.5px;line-height:1.65;white-space:pre-wrap;word-wrap:break-word;
+  }
+  .ai-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;color:var(--muted)}
+  .ai-head .mini{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);font-family:var(--mono);font-size:9px;color:var(--accent)}
+  .ai-head .stats{margin-inline-start:auto;font-family:var(--mono);font-size:11px;color:var(--dim);direction:ltr}
+  .bubble-ai{
+    background:var(--panel);border:1px solid var(--line);
+    padding:12px 15px;border-radius:var(--r);border-top-left-radius:6px;
+    font-size:15.5px;line-height:1.8;word-wrap:break-word;overflow-wrap:anywhere;
+  }
+  .bubble-ai p{margin:0 0 .6em}.bubble-ai p:last-child{margin-bottom:0}
+  .bubble-ai ul,.bubble-ai ol{margin:.2em 1.3em .7em 0}
+  .bubble-ai li{margin:.2em 0}
+  .bubble-ai h3{font-size:16px;margin:.6em 0 .3em}
+  .bubble-ai strong{color:#fff}
+  .bubble-ai code{font-family:var(--mono);font-size:13px;background:#0b100d;border:1px solid var(--line);padding:1px 6px;border-radius:6px;direction:ltr;unicode-bidi:isolate}
+  .bubble-ai pre{direction:ltr;text-align:left;background:#0b100d;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto;margin:.5em 0;font-size:12.5px;line-height:1.55}
+  .bubble-ai pre code{border:0;padding:0;background:none}
+  .bubble-ai.err{border-color:rgba(255,107,107,.35);color:#ffb3b3}
+  .cursor{display:inline-block;width:8px;height:16px;background:var(--accent);vertical-align:-2px;margin-inline-start:2px;border-radius:2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .typing{display:flex;gap:5px;padding:4px 0}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:b 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+  .actions{display:flex;gap:6px;margin-top:6px}
+  .act{font-size:12px;color:var(--muted);padding:6px 10px;border-radius:10px;border:1px solid transparent;display:flex;align-items:center;gap:5px}
+  .act:active{background:var(--panel);border-color:var(--line)}
+  .act svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
 
-        .brand h1 {
-            font-size: 17px;
-            font-weight: 700;
-            color: var(--text);
-        }
-        .brand span {
-            font-size: 12px;
-            color: var(--accent);
-            background: rgba(59, 130, 246, 0.12);
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-weight: 600;
-        }
+  /* ===== Composer ===== */
+  .composer{
+    padding:8px 12px calc(10px + var(--safe-b));
+    background:linear-gradient(to top,var(--bg) 70%,transparent);
+  }
+  .box{
+    max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:6px 6px 6px 6px;
+    transition:border-color .15s;
+  }
+  .box:focus-within{border-color:#356b52}
+  textarea{
+    flex:1;resize:none;border:0;outline:0;background:none;color:var(--text);
+    font-family:var(--font);font-size:16px;line-height:1.5;padding:9px 10px;max-height:160px;min-height:42px;
+  }
+  textarea::placeholder{color:var(--dim)}
+  .send{
+    width:42px;height:42px;border-radius:15px;flex:none;display:grid;place-items:center;
+    background:var(--accent);color:var(--accent-ink);transition:.15s;
+  }
+  .send svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .send:disabled{background:#1f2a24;color:var(--dim)}
+  .send.stop{background:var(--red);color:#2a0b0b}
+  .send:active:not(:disabled){transform:scale(.93)}
+  .hint{max-width:760px;margin:6px auto 0;text-align:center;font-size:11px;color:var(--dim)}
 
-        .controls {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
+  /* ===== Settings sheet ===== */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:.2s;z-index:20}
+  .sheet{
+    position:fixed;inset:auto 0 0 0;z-index:21;background:var(--panel);border-top:1px solid var(--line);
+    border-radius:24px 24px 0 0;padding:10px 18px calc(18px + var(--safe-b));
+    transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-width:640px;margin:0 auto;
+  }
+  .open .scrim{opacity:1;pointer-events:auto}
+  .open .sheet{transform:none}
+  .grab{width:40px;height:4px;border-radius:4px;background:#33423a;margin:0 auto 14px}
+  .sheet h3{font-size:17px;margin-bottom:14px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .field input{
+    width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);
+    padding:12px;font-family:var(--mono);font-size:14px;direction:ltr;outline:0;
+  }
+  .field input:focus{border-color:#356b52}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-family:var(--mono);font-size:15px;font-weight:500;direction:ltr}
+  .stat span{font-size:11px;color:var(--muted)}
+  .status-line{font-size:13px;color:var(--muted);margin-bottom:16px;display:flex;gap:8px;align-items:center}
+  .btns{display:flex;gap:8px}
+  .btn{flex:1;padding:13px;border-radius:14px;font-weight:600;font-size:14.5px;border:1px solid var(--line);background:var(--panel-2)}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .btn:active{transform:scale(.98)}
 
-        .endpoint-input {
-            background-color: var(--bg-main);
-            border: 1px solid var(--border);
-            color: var(--text);
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            direction: ltr;
-            width: 250px;
-            outline: none;
-        }
-        .endpoint-input:focus {
-            border-color: var(--accent);
-        }
+  .toast{
+    position:fixed;left:50%;top:calc(70px + var(--safe-t));transform:translate(-50%,-10px);opacity:0;
+    background:#1b2620;border:1px solid #2f4237;color:var(--text);font-size:13px;padding:8px 14px;border-radius:12px;
+    transition:.2s;z-index:30;pointer-events:none;white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
 
-        .btn-secondary {
-            background-color: var(--bg-input);
-            color: var(--text);
-            border: 1px solid var(--border);
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: border-color 0.2s;
-        }
-        .btn-secondary:hover {
-            border-color: var(--accent);
-        }
-
-        .badge {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 5px 10px;
-            border-radius: 6px;
-            background: rgba(245, 158, 11, 0.15);
-            color: var(--amber);
-            border: 1px solid rgba(245, 158, 11, 0.3);
-        }
-        .badge.ok {
-            background: rgba(16, 185, 129, 0.15);
-            color: var(--green);
-            border-color: rgba(16, 185, 129, 0.3);
-        }
-        .badge.err {
-            background: rgba(239, 68, 68, 0.15);
-            color: var(--red);
-            border-color: rgba(239, 68, 68, 0.3);
-        }
-
-        /* شريط المراقبة الحية لما يحدث الآن */
-        .telemetry-bar {
-            background-color: #0e1420;
-            border-bottom: 1px solid var(--border);
-            padding: 8px 18px;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-
-        .telemetry-status {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .spinner {
-            width: 12px;
-            height: 12px;
-            border: 2px solid rgba(59, 130, 246, 0.25);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            display: none;
-        }
-        .spinner.active {
-            display: inline-block;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .telemetry-metrics {
-            display: flex;
-            gap: 14px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 11px;
-        }
-        .metric-item strong {
-            color: var(--text);
-        }
-
-        /* منطقة المحادثة */
-        #chat-box {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            max-width: 900px;
-            width: 100%;
-            margin: 0 auto;
-        }
-
-        .message {
-            max-width: 85%;
-            padding: 14px 16px;
-            border-radius: 14px;
-            font-size: 15px;
-            line-height: 1.65;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-
-        .msg-user {
-            background-color: var(--accent);
-            color: #ffffff;
-            align-self: flex-start;
-            border-bottom-right-radius: 4px;
-        }
-
-        .msg-ai {
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            color: var(--text);
-            align-self: flex-end;
-            border-bottom-left-radius: 4px;
-            width: fit-content;
-            min-width: 220px;
-        }
-
-        .msg-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-bottom: 8px;
-            padding-bottom: 6px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        /* صندوق عرض مسار التفكير الداخلي */
-        .thinking-box {
-            background-color: rgba(11, 15, 23, 0.75);
-            border: 1px dashed var(--border);
-            border-radius: 8px;
-            padding: 8px 12px;
-            margin-bottom: 10px;
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-        .thinking-box summary {
-            cursor: pointer;
-            font-weight: 600;
-            color: var(--amber);
-            user-select: none;
-        }
-        .thinking-content {
-            margin-top: 8px;
-            direction: ltr;
-            text-align: left;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 11.5px;
-            line-height: 1.5;
-            max-height: 180px;
-            overflow-y: auto;
-            white-space: pre-wrap;
-        }
-
-        .answer-content {
-            font-size: 15px;
-            line-height: 1.7;
-        }
-
-        /* شريط الإدخال */
-        .input-wrapper {
-            background-color: var(--bg-card);
-            border-top: 1px solid var(--border);
-            padding: 12px 16px;
-            padding-bottom: calc(12px + env(safe-area-inset-bottom));
-        }
-
-        .input-container {
-            max-width: 900px;
-            margin: 0 auto;
-            display: flex;
-            gap: 10px;
-        }
-
-        input[type="text"]#user-input {
-            flex: 1;
-            background-color: var(--bg-input);
-            border: 1px solid var(--border);
-            color: var(--text);
-            padding: 13px 16px;
-            border-radius: 10px;
-            font-size: 15px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        input[type="text"]#user-input:focus {
-            border-color: var(--accent);
-        }
-
-        button#send-btn {
-            background-color: var(--accent);
-            color: #ffffff;
-            border: none;
-            padding: 0 22px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 14px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        button#send-btn:hover:not(:disabled) {
-            background-color: var(--accent-hover);
-        }
-        button#send-btn:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-
-        @media (max-width: 600px) {
-            .endpoint-input { width: 170px; }
-            .message { max-width: 92%; }
-        }
-    </style>
+  @media (min-width:700px){
+    #chat{padding:26px 20px 10px}
+    .chips{grid-template-columns:repeat(4,1fr)}
+    .bubble-user{max-width:72%}
+  }
+</style>
 </head>
 <body>
 
-    <header>
-        <div class="brand">
-            <div class="status-dot" id="status-dot"></div>
-            <h1>Cys AI</h1>
-            <span>sakura-jais</span>
-        </div>
-        <div class="controls">
-            <input type="text" id="api-endpoint" class="endpoint-input" value="https://fell-chat-plus-sing.trycloudflare.com" title="رابط السيرفر">
-            <button type="button" id="save-endpoint" class="btn-secondary">حفظ الرابط</button>
-            <button type="button" id="clear-chat" class="btn-secondary">محادثة جديدة</button>
-            <div class="badge" id="status-badge">جاري الفحص</div>
-        </div>
-    </header>
+<header>
+  <div class="logo">CYS</div>
+  <div class="title">
+    <h1>Cyber Yas</h1>
+    <p><span class="dot" id="dot"></span><span id="status-text">جاري الاتصال…</span></p>
+  </div>
+  <button class="icon-btn" id="new-chat" aria-label="محادثة جديدة">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="icon-btn" id="open-settings" aria-label="الإعدادات">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
 
-    <!-- شريط المراقبة الحية لما يحدث الآن -->
-    <div class="telemetry-bar">
-        <div class="telemetry-status">
-            <div class="spinner" id="activity-spinner"></div>
-            <span id="live-status-text">جاري التحقق من اتصال السيرفر...</span>
-        </div>
-        <div class="telemetry-metrics">
-            <span class="metric-item">الزمن: <strong id="metric-time">0.0s</strong></span>
-            <span class="metric-item">السرعة: <strong id="metric-speed">--</strong></span>
-            <span class="metric-item">التوكنز: <strong id="metric-tokens">0</strong></span>
-        </div>
+<main id="chat"><div class="wrap" id="wrap"></div></main>
+
+<div class="composer">
+  <div class="box">
+    <textarea id="input" rows="1" placeholder="اكتب رسالتك…" dir="auto" enterkeyhint="send"></textarea>
+    <button class="send" id="send" aria-label="إرسال" disabled>
+      <svg viewBox="0 0 24 24" id="send-icon"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </div>
+  <div class="hint" id="hint">CYS · Gemma 4 على سيرفر خاص</div>
+</div>
+
+<div id="settings">
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="الإعدادات">
+    <div class="grab"></div>
+    <h3>الإعدادات</h3>
+    <div class="status-line"><span class="dot" id="dot2"></span><span id="status-detail">—</span></div>
+    <div class="field">
+      <label for="endpoint">رابط السيرفر</label>
+      <input id="endpoint" type="url" inputmode="url" autocomplete="off" spellcheck="false">
     </div>
-
-    <div id="chat-box"></div>
-
-    <div class="input-wrapper">
-        <div class="input-container">
-            <input type="text" id="user-input" placeholder="اكتب رسالتك هنا..." dir="auto" autocomplete="off">
-            <button id="send-btn" disabled>إرسال</button>
-        </div>
+    <div class="stat-grid">
+      <div class="stat"><b id="m-time">0.0s</b><span>الزمن</span></div>
+      <div class="stat"><b id="m-speed">--</b><span>كلمة/ث</span></div>
+      <div class="stat"><b id="m-tokens">0</b><span>التوكنز</span></div>
     </div>
+    <div class="btns">
+      <button class="btn" id="test-btn">فحص الاتصال</button>
+      <button class="btn primary" id="save-btn">حفظ</button>
+    </div>
+  </div>
+</div>
 
-    <script>
-        const MODEL_NAME = "sakura-jais";
-        const STORAGE_KEY = "cys_ollama_endpoint_v2";
-        const DEFAULT_ENDPOINT = "https://fell-chat-plus-sing.trycloudflare.com";
+<div class="toast" id="toast"></div>
 
-        const chatBox = document.getElementById("chat-box");
-        const userInput = document.getElementById("user-input");
-        const sendBtn = document.getElementById("send-btn");
-        const statusDot = document.getElementById("status-dot");
-        const statusBadge = document.getElementById("status-badge");
-        const apiEndpointInput = document.getElementById("api-endpoint");
-        const saveEndpointBtn = document.getElementById("save-endpoint");
-        const clearChatBtn = document.getElementById("clear-chat");
+<script>
+const MODEL_NAME = "prutser/gemma-4-26B-A4B-it-ara-abliterated:Q4_K_S";
+const SYSTEM_PROMPT = "أنت مساعد عربي مباشر. جاوب على كل سؤال بوضوح وبدون مقدمات.";
+const DEFAULT_ENDPOINT = "https://fell-chat-plus-sing.trycloudflare.com";
+const HISTORY_LIMIT = 8;
+const K_URL = "cys_ollama_endpoint_v2", K_CHAT = "cys_chat_v3";
 
-        const activitySpinner = document.getElementById("activity-spinner");
-        const liveStatusText = document.getElementById("live-status-text");
-        const metricTime = document.getElementById("metric-time");
-        const metricSpeed = document.getElementById("metric-speed");
-        const metricTokens = document.getElementById("metric-tokens");
+const $ = id => document.getElementById(id);
+const chat = $("chat"), wrap = $("wrap"), input = $("input"), sendBtn = $("send");
+let messages = [], busy = false, online = false, controller = null, timer = null;
 
-        const savedUrl = localStorage.getItem(STORAGE_KEY);
-        apiEndpointInput.value = savedUrl ? savedUrl : DEFAULT_ENDPOINT;
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(_) { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(_) {} }
+};
+$("endpoint").value = store.get(K_URL) || DEFAULT_ENDPOINT;
+try { messages = JSON.parse(store.get(K_CHAT) || "[]").filter(m => m.content); } catch(_) { messages = []; }
 
-        function getBaseUrl() {
-            return apiEndpointInput.value.trim().replace(/\/+$/, "");
+const baseUrl = () => $("endpoint").value.trim().replace(/\/+$/,"");
+const save = () => store.set(K_CHAT, JSON.stringify(messages.slice(-40).map(({role,content,stats}) => ({role,content,stats}))));
+
+function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),1800); }
+
+/* ---- Markdown (آمن: يهرب HTML أول) ---- */
+function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function md(src){
+  const blocks = [];
+  let s = esc(src).replace(/```[\w-]*\n?([\s\S]*?)(```|$)/g, (_,code) => { blocks.push(code); return `\u0000${blocks.length-1}\u0000`; });
+  const inline = t => t
+    .replace(/`([^`\n]+)`/g,"<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+  const out = []; let list = null;
+  for (const raw of s.split("\n")) {
+    const line = raw.trimEnd();
+    let m;
+    if ((m = line.match(/^\s*[-*•]\s+(.*)/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)/))) {
+      const type = /^\s*\d/.test(line) ? "ol" : "ul";
+      if (!list || list.type !== type) { if (list) out.push(`</${list.type}>`); out.push(`<${type}>`); list = {type}; }
+      out.push(`<li>${inline(m[1])}</li>`); continue;
+    }
+    if (list) { out.push(`</${list.type}>`); list = null; }
+    if ((m = line.match(/^#{1,4}\s+(.*)/))) { out.push(`<h3>${inline(m[1])}</h3>`); continue; }
+    if (/^\u0000\d+\u0000$/.test(line.trim())) { out.push(line.trim()); continue; }
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`</${list.type}>`);
+  return out.join("").replace(/\u0000(\d+)\u0000/g, (_,i) => `<pre><code>${blocks[i]}</code></pre>`);
+}
+
+/* ---- Render ---- */
+const SUGGEST = [
+  ["فكرة","اقترح علي ٥ أفكار مشاريع تقنية"],
+  ["تلخيص","لخّص لي موضوع الذكاء الاصطناعي بنقاط"],
+  ["كتابة","اكتب لي رسالة رسمية قصيرة"],
+  ["شرح","اشرح لي الأمن السيبراني ببساطة"]
+];
+function renderEmpty(){
+  wrap.innerHTML = `<div class="empty">
+    <div class="big">CYS</div>
+    <h2>هلا وغلا 👋</h2>
+    <p>وش تبي تسأل اليوم؟</p>
+    <div class="chips">${SUGGEST.map(([t,q])=>`<button class="chip" data-q="${esc(q)}"><small>${t}</small>${esc(q)}</button>`).join("")}</div>
+  </div>`;
+  wrap.querySelectorAll(".chip").forEach(b => b.onclick = () => { input.value = b.dataset.q; autosize(); send(); });
+}
+function rowUser(m){
+  const r = document.createElement("div"); r.className = "row user";
+  const b = document.createElement("div"); b.className = "bubble-user"; b.dir = "auto"; b.textContent = m.content;
+  r.appendChild(b); return r;
+}
+function rowAI(m){
+  const r = document.createElement("div"); r.className = "row ai";
+  r.innerHTML = `<div class="ai-head"><span class="mini">AI</span><span>CYS</span><span class="stats"></span></div>
+    <div class="bubble-ai" dir="auto"></div>
+    <div class="actions"></div>`;
+  m._el = r; paintAI(m); return r;
+}
+function paintAI(m, live){
+  const r = m._el; if (!r) return;
+  r.querySelector(".stats").textContent = m.stats || "";
+  const b = r.querySelector(".bubble-ai");
+  b.classList.toggle("err", !!m.error);
+  if (!m.content && live) b.innerHTML = `<div class="typing"><i></i><i></i><i></i></div>`;
+  else b.innerHTML = md(m.content) + (live ? `<span class="cursor"></span>` : "");
+  const a = r.querySelector(".actions");
+  if (!live && m.content && !m.error) {
+    a.innerHTML = `<button class="act" data-a="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>نسخ</button>`;
+    a.querySelector('[data-a="copy"]').onclick = () => {
+      (navigator.clipboard ? navigator.clipboard.writeText(m.content) : Promise.reject()).then(()=>toast("تم النسخ")).catch(()=>toast("ما قدرت أنسخ"));
+    };
+  } else if (!live && m.error) {
+    a.innerHTML = `<button class="act" data-a="retry">↻ إعادة المحاولة</button>`;
+    a.querySelector('[data-a="retry"]').onclick = retry;
+  } else a.innerHTML = "";
+}
+function renderAll(){
+  if (!messages.length) return renderEmpty();
+  wrap.innerHTML = "";
+  messages.forEach(m => wrap.appendChild(m.role === "user" ? rowUser(m) : rowAI(m)));
+  toBottom(true);
+}
+let stick = true;
+chat.addEventListener("scroll", () => { stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80; });
+function toBottom(force){ if (force || stick) chat.scrollTop = chat.scrollHeight; }
+
+/* ---- Status ---- */
+function setStatus(state, text){
+  online = state === "ok";
+  ["dot","dot2"].forEach(id => $(id).className = "dot" + (state === "ok" ? " ok" : state === "err" ? " err" : ""));
+  $("status-text").textContent = state === "ok" ? "متصل" : state === "err" ? "غير متصل" : "جاري الاتصال…";
+  $("status-detail").textContent = text;
+  updateSend();
+}
+async function check(){
+  setStatus("wait","جاري فحص السيرفر…");
+  try {
+    const res = await fetch(`${baseUrl()}/api/tags`);
+    if (!res.ok) return setStatus("err", `السيرفر رد بخطأ (HTTP ${res.status})`);
+    const data = await res.json();
+    const names = (data.models || []).map(m => m.name);
+    const found = names.some(n => n === MODEL_NAME || n.startsWith(MODEL_NAME + ":"));
+    setStatus("ok", found ? "السيرفر متصل والموديل جاهز" : "السيرفر متصل بس الموديل مو موجود عليه");
+  } catch(_) {
+    setStatus("err", "ما قدرت أوصل للسيرفر. تأكد من الرابط");
+  }
+}
+
+/* ---- Composer ---- */
+function autosize(){ input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; updateSend(); }
+function updateSend(){
+  if (busy) { sendBtn.disabled = false; sendBtn.classList.add("stop"); $("send-icon").innerHTML = '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>'; sendBtn.setAttribute("aria-label","إيقاف"); return; }
+  sendBtn.classList.remove("stop"); $("send-icon").innerHTML = '<path d="M12 19V5M5 12l7-7 7 7"/>'; sendBtn.setAttribute("aria-label","إرسال");
+  sendBtn.disabled = !input.value.trim();
+}
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => {
+  const touch = matchMedia("(pointer:coarse)").matches;
+  if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); send(); }
+});
+sendBtn.onclick = () => busy ? controller && controller.abort() : send();
+
+/* ---- Chat logic ---- */
+async function send(){
+  const text = input.value.trim();
+  if (!text || busy) return;
+  if (!messages.length) wrap.innerHTML = "";
+  input.value = ""; autosize(); input.blur();
+  const u = { role:"user", content:text }; messages.push(u); wrap.appendChild(rowUser(u));
+  await generate();
+}
+function retry(){
+  const last = messages[messages.length-1];
+  if (last && last.role === "assistant") { last._el && last._el.remove(); messages.pop(); }
+  generate();
+}
+async function generate(){
+  const ai = { role:"assistant", content:"", stats:"" }; messages.push(ai);
+  wrap.appendChild(rowAI(ai)); paintAI(ai, true); toBottom(true);
+  busy = true; updateSend();
+  controller = new AbortController();
+  const t0 = performance.now(); let tokens = 0, firstAt = 0;
+  timer = setInterval(() => { $("m-time").textContent = ((performance.now()-t0)/1000).toFixed(1)+"s"; }, 100);
+
+  const history = messages.slice(0,-1).filter(m => m.content && !m.error).slice(-HISTORY_LIMIT).map(({role,content}) => ({role,content}));
+  const payload = SYSTEM_PROMPT ? [{role:"system",content:SYSTEM_PROMPT}, ...history] : history;
+  let pending = false;
+  const paint = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; if (busy) { paintAI(ai, true); toBottom(); } }); };
+
+  try {
+    const res = await fetch(`${baseUrl()}/api/chat`, {
+      method:"POST", headers:{"Content-Type":"application/json"}, signal: controller.signal,
+      body: JSON.stringify({ model:MODEL_NAME, messages:payload, stream:true, keep_alive:"60m", think:false,
+        options:{ num_ctx:4096, num_predict:768, temperature:0.3, top_p:0.9, repeat_penalty:1.1 } })
+    });
+    if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream:true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let p; try { p = JSON.parse(line); } catch(_) { continue; }
+        const c = p.message && p.message.content;
+        if (c) {
+          if (!firstAt) firstAt = performance.now();
+          ai.content += c; tokens++;
+          const el = (performance.now() - firstAt) / 1000;
+          const tps = el > .3 ? (tokens/el).toFixed(1) : "--";
+          ai.stats = `${tps} tok/s`;
+          $("m-speed").textContent = tps; $("m-tokens").textContent = tokens;
+          paint();
         }
+      }
+    }
+    if (!ai.content.trim()) { ai.content = "ما رجع الموديل أي رد. جرّب مرة ثانية."; ai.error = true; }
+    else ai.stats = `${((performance.now()-t0)/1000).toFixed(1)}s · ${ai.stats}`;
+    if (!online) check();
+  } catch (e) {
+    if (e.name === "AbortError") { ai.stats = "انوقف"; if (!ai.content) { ai.content = "وقّفت الرد."; ai.error = true; } }
+    else {
+      if (!ai.content) { ai.content = "صار خطأ بالاتصال بالسيرفر. تأكد من الرابط في الإعدادات."; ai.error = true; }
+      ai.stats = "انقطع"; setStatus("err","انقطع الاتصال بالسيرفر");
+    }
+  } finally {
+    clearInterval(timer); busy = false; controller = null;
+    paintAI(ai, false); updateSend(); save(); toBottom();
+  }
+}
 
-        let messages = [
-            {
-                role: "assistant",
-                content: "أهلاً بك! النظام متصل وجاهز للإجابة على أسئلتك.",
-                thinking: "",
-                stats: "جاهز"
-            }
-        ];
-        let isGenerating = false;
-        let timerInterval = null;
+/* ---- Settings & new chat ---- */
+const openSheet = v => document.getElementById("settings").classList.toggle("open", v);
+$("open-settings").onclick = () => openSheet(true);
+$("scrim").onclick = () => openSheet(false);
+$("test-btn").onclick = check;
+$("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("انحفظ الرابط"); openSheet(false); check(); };
+$("new-chat").onclick = () => {
+  if (busy && controller) controller.abort();
+  messages = []; save(); renderEmpty(); toast("محادثة جديدة");
+};
 
-        function startTimer() {
-            const startTime = performance.now();
-            metricTime.textContent = "0.0s";
-            timerInterval = setInterval(() => {
-                const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
-                metricTime.textContent = `${elapsed}s`;
-            }, 100);
-            return startTime;
-        }
-
-        function stopTimer() {
-            if (timerInterval) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-            }
-        }
-
-        function setLiveActivity(active, text, color = "var(--text-muted)") {
-            activitySpinner.className = active ? "spinner active" : "spinner";
-            liveStatusText.style.color = color;
-            liveStatusText.textContent = text;
-        }
-
-        function setOfflineUI(reasonText) {
-            statusDot.className = "status-dot err";
-            statusBadge.className = "badge err";
-            statusBadge.textContent = "غير متصل";
-            if (!isGenerating) {
-                setLiveActivity(false, reasonText, "var(--red)");
-            }
-            sendBtn.disabled = true;
-        }
-
-        function setOnlineUI(infoText) {
-            statusDot.className = "status-dot ok";
-            statusBadge.className = "badge ok";
-            statusBadge.textContent = "متصل";
-            if (!isGenerating) {
-                setLiveActivity(false, infoText, "var(--green)");
-                sendBtn.disabled = false;
-            }
-        }
-
-        function renderMessages() {
-            chatBox.innerHTML = "";
-            messages.forEach(msg => {
-                const div = document.createElement("div");
-                if (msg.role === "user") {
-                    div.className = "message msg-user";
-                    div.textContent = msg.content;
-                } else {
-                    div.className = "message msg-ai";
-
-                    const meta = document.createElement("div");
-                    meta.className = "msg-meta";
-                    meta.innerHTML = `<span>المساعد الذكي (${MODEL_NAME})</span><span>${msg.stats || ""}</span>`;
-                    div.appendChild(meta);
-
-                    if (msg.thinking && msg.thinking.trim()) {
-                        const details = document.createElement("details");
-                        details.className = "thinking-box";
-                        if (!msg.content.trim()) details.open = true;
-                        const summary = document.createElement("summary");
-                        summary.textContent = "مسار التفكير الداخلي للنموذج (اضغط للعرض/الإخفاء)";
-                        const thinkBody = document.createElement("div");
-                        thinkBody.className = "thinking-content";
-                        thinkBody.textContent = msg.thinking;
-                        details.appendChild(summary);
-                        details.appendChild(thinkBody);
-                        div.appendChild(details);
-                    }
-
-                    const body = document.createElement("div");
-                    body.className = "answer-content";
-                    body.textContent = msg.content;
-                    div.appendChild(body);
-                }
-                chatBox.appendChild(div);
-            });
-            chatBox.scrollTop = chatBox.scrollHeight;
-        }
-
-        async function checkOllamaConnection() {
-            const baseUrl = getBaseUrl();
-            if (!baseUrl) {
-                setOfflineUI("يرجى إدخال رابط السيرفر في الأعلى.");
-                return;
-            }
-
-            try {
-                const res = await fetch(`${baseUrl}/api/tags`, { method: "GET" });
-                if (!res.ok) {
-                    setOfflineUI(`خطأ في الاتصال بالسيرفر (HTTP ${res.status})`);
-                    return;
-                }
-                const data = await res.json();
-                const models = Array.isArray(data.models) ? data.models.map(m => m.name) : [];
-                const found = models.some(name => name === MODEL_NAME || name.startsWith(`${MODEL_NAME}:`));
-
-                if (found) {
-                    setOnlineUI(`السيرفر متصل بنجاح — النموذج ${MODEL_NAME} جاهز للاستقبال.`);
-                } else {
-                    setOnlineUI(`متصل بالسيرفر، لكن النموذج ${MODEL_NAME} غير مدرج حالياً.`);
-                }
-            } catch (err) {
-                setOfflineUI("تعذر الوصول للسيرفر. تأكد من أن النفق (Cloudflare) يعمل.");
-            }
-        }
-
-        async function sendMessage() {
-            const text = userInput.value.trim();
-            if (!text || sendBtn.disabled || isGenerating) return;
-
-            const baseUrl = getBaseUrl();
-            userInput.value = "";
-            isGenerating = true;
-            sendBtn.disabled = true;
-            metricTokens.textContent = "0";
-            metricSpeed.textContent = "--";
-
-            messages.push({ role: "user", content: text });
-            const assistantMsg = {
-                role: "assistant",
-                content: "",
-                thinking: "",
-                stats: "جاري الاتصال..."
-            };
-            messages.push(assistantMsg);
-            renderMessages();
-
-            const startTime = startTimer();
-            setLiveActivity(true, "تم إرسال الطلب إلى السيرفر، بانتظار بدء المعالجة...", "var(--amber)");
-
-            let tokenCount = 0;
-
-            try {
-                const payloadMessages = messages.slice(0, -1).map(m => ({
-                    role: m.role,
-                    content: m.content
-                }));
-
-                const res = await fetch(`${baseUrl}/api/chat`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        model: MODEL_NAME,
-                        messages: payloadMessages,
-                        stream: true,
-                        options: {
-                            num_ctx: 2048,
-                            num_predict: 1024,
-                            temperature: 0.7
-                        }
-                    })
-                });
-
-                if (!res.ok || !res.body) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
-
-                const reader = res.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop();
-
-                    for (const line of lines) {
-                        if (!line.trim()) continue;
-                        try {
-                            const parsed = JSON.parse(line);
-                            const msgObj = parsed.message || {};
-
-                            if (typeof msgObj.thinking === "string" && msgObj.thinking.length > 0) {
-                                assistantMsg.thinking += msgObj.thinking;
-                                tokenCount++;
-                                setLiveActivity(true, "النموذج يفكر ويحلل السؤال في الخلفية...", "var(--amber)");
-                            }
-
-                            if (typeof msgObj.content === "string" && msgObj.content.length > 0) {
-                                assistantMsg.content += msgObj.content;
-                                tokenCount++;
-                                setLiveActivity(true, "النموذج يكتب الإجابة الآن...", "var(--accent)");
-                            }
-
-                            const elapsedSec = (performance.now() - startTime) / 1000;
-                            metricTokens.textContent = tokenCount;
-                            if (elapsedSec > 0.2) {
-                                const tps = (tokenCount / elapsedSec).toFixed(1);
-                                metricSpeed.textContent = `${tps} tok/s`;
-                                assistantMsg.stats = `${elapsedSec.toFixed(1)}s | ${tps} tok/s`;
-                            }
-
-                            renderMessages();
-                        } catch (_) {
-                            // تجاهل الأجزاء غير المكتملة حتى تكتمل في الدفعة التالية
-                        }
-                    }
-                }
-
-                if (!assistantMsg.content.trim() && !assistantMsg.thinking.trim()) {
-                    assistantMsg.content = "لم يُرجع النموذج أي نص لهذه الرسالة.";
-                } else if (!assistantMsg.content.trim() && assistantMsg.thinking.trim()) {
-                    assistantMsg.content = "انتهى النموذج عند مرحلة التفكير الداخلي أعلاه دون صياغة رد نهائي منفصل.";
-                }
-
-                const totalSec = ((performance.now() - startTime) / 1000).toFixed(1);
-                setLiveActivity(false, `اكتمل الرد خلال ${totalSec} ثانية.`, "var(--green)");
-                renderMessages();
-
-            } catch (err) {
-                assistantMsg.content = "حدث خطأ أثناء الاتصال بالسيرفر. يرجى التحقق من الرابط وحالة الاتصال.";
-                assistantMsg.stats = "فشل الطلب";
-                setLiveActivity(false, "فشل إرسال الطلب إلى السيرفر.", "var(--red)");
-                renderMessages();
-            } finally {
-                stopTimer();
-                isGenerating = false;
-                sendBtn.disabled = false;
-                userInput.focus();
-            }
-        }
-
-        saveEndpointBtn.addEventListener("click", () => {
-            const cleanUrl = getBaseUrl();
-            localStorage.setItem(STORAGE_KEY, cleanUrl);
-            checkOllamaConnection();
-        });
-
-        clearChatBtn.addEventListener("click", () => {
-            messages = [
-                {
-                    role: "assistant",
-                    content: "تم بدء محادثة جديدة. تفضل بطرح سؤالك.",
-                    thinking: "",
-                    stats: "جاهز"
-                }
-            ];
-            metricTime.textContent = "0.0s";
-            metricSpeed.textContent = "--";
-            metricTokens.textContent = "0";
-            renderMessages();
-        });
-
-        sendBtn.onclick = sendMessage;
-        userInput.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") sendMessage();
-        });
-
-        renderMessages();
-        checkOllamaConnection();
-        setInterval(checkOllamaConnection, 15000);
-    </script>
+renderAll();
+check();
+</script>
 </body>
 </html>
