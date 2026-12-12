@@ -258,10 +258,10 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v); } catch(_) {} }
 };
 $("endpoint").value = store.get(K_URL) || DEFAULT_ENDPOINT;
-try { messages = JSON.parse(store.get(K_CHAT) || "[]").filter(m => m.content); } catch(_) { messages = []; }
+try { messages = JSON.parse(store.get(K_CHAT) || "[]").filter(m => m.content || m.job); } catch(_) { messages = []; }
 
 const baseUrl = () => $("endpoint").value.trim().replace(/\/+$/,"");
-const save = () => store.set(K_CHAT, JSON.stringify(messages.slice(-40).map(({role,content,stats}) => ({role,content,stats}))));
+const save = () => store.set(K_CHAT, JSON.stringify(messages.slice(-40).map(({role,content,stats,error,job}) => ({role,content,stats,error,job}))));
 
 function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),1800); }
 
@@ -382,7 +382,7 @@ input.addEventListener("keydown", e => {
   const touch = matchMedia("(pointer:coarse)").matches;
   if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); send(); }
 });
-sendBtn.onclick = () => busy ? controller && controller.abort() : send();
+sendBtn.onclick = () => busy ? stopGen() : send();
 
 /* ---- Chat logic ---- */
 async function send(){
@@ -398,24 +398,84 @@ function retry(){
   if (last && last.role === "assistant") { last._el && last._el.remove(); messages.pop(); }
   generate();
 }
-async function generate(){
-  const ai = { role:"assistant", content:"", stats:"" }; messages.push(ai);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const waitVisible = () => document.visibilityState === "visible" ? Promise.resolve() :
+  new Promise(r => { const f = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", f); r(); } }; document.addEventListener("visibilitychange", f); });
+let activeJob = null;
+
+function startGen(ai){
   wrap.appendChild(rowAI(ai)); paintAI(ai, true); toBottom(true);
   busy = true; updateSend();
-  controller = new AbortController();
-  const t0 = performance.now(); let tokens = 0, firstAt = 0;
+  const t0 = performance.now();
   timer = setInterval(() => { $("m-time").textContent = ((performance.now()-t0)/1000).toFixed(1)+"s"; }, 100);
+}
+function endGen(ai){
+  clearInterval(timer); busy = false; controller = null; activeJob = null;
+  delete ai.job;
+  paintAI(ai, false); updateSend(); save(); toBottom();
+}
+function painter(ai){
+  let pending = false;
+  return () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; if (busy) { paintAI(ai, true); toBottom(); } }); };
+}
 
+async function generate(){
+  const ai = { role:"assistant", content:"", stats:"" }; messages.push(ai);
+  startGen(ai);
   const history = messages.slice(0,-1).filter(m => m.content && !m.error).slice(-HISTORY_LIMIT).map(({role,content}) => ({role,content}));
   const payload = SYSTEM_PROMPT ? [{role:"system",content:SYSTEM_PROMPT}, ...history] : history;
-  let pending = false;
-  const paint = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; if (busy) { paintAI(ai, true); toBottom(); } }); };
+  const body = { model:MODEL_NAME, messages:payload, keep_alive:"60m", think:false,
+    options:{ num_ctx:4096, num_predict:768, temperature:0.3, top_p:0.9, repeat_penalty:1.1 } };
 
+  // ١) نحاول عن طريق الوسيط: الرد يكمل على السيرفر حتى لو طلعت من الصفحة
+  try {
+    const r = await fetch(`${baseUrl()}/cys/jobs`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    if (r.ok) { const { id } = await r.json(); if (id) { ai.job = id; save(); return pollJob(ai); } }
+  } catch(_) {}
+  // ٢) إذا الوسيط مو موجود: البث المباشر القديم
+  return streamDirect(ai, body);
+}
+
+async function pollJob(ai){
+  activeJob = ai;
+  const draw = painter(ai);
+  let fails = 0;
+  while (activeJob === ai) {
+    await waitVisible();
+    try {
+      const r = await fetch(`${baseUrl()}/cys/jobs/${ai.job}?from=${ai.content.length}`, { cache:"no-store" });
+      if (r.status === 404) { if (!ai.content) { ai.content = "ضاع الرد من السيرفر (يمكن انعاد تشغيله). جرّب مرة ثانية."; ai.error = true; } break; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json(); fails = 0;
+      if (d.text) { ai.content += d.text; draw(); }
+      if (d.tps) { ai.stats = `${d.tps} tok/s`; $("m-speed").textContent = d.tps; }
+      $("m-tokens").textContent = d.tokens || 0;
+      if (d.done) {
+        if (d.error && !ai.content) { ai.content = "صار خطأ في السيرفر: " + d.error; ai.error = true; }
+        else if (d.cancelled) ai.stats = "انوقف";
+        else if (!ai.content.trim()) { ai.content = "ما رجع الموديل أي رد. جرّب مرة ثانية."; ai.error = true; }
+        else ai.stats = `${d.elapsed}s · ${ai.stats}`;
+        break;
+      }
+      if (!online) check();
+      await sleep(d.text ? 250 : 600);
+    } catch(_) {
+      fails++;
+      if (fails > 40) { ai.stats = "انقطع"; if (!ai.content) { ai.content = "ما قدرت أوصل للسيرفر. تأكد من الرابط في الإعدادات."; ai.error = true; } setStatus("err","انقطع الاتصال بالسيرفر"); break; }
+      await sleep(1500);
+    }
+  }
+  endGen(ai);
+}
+
+async function streamDirect(ai, body){
+  controller = new AbortController();
+  const t0 = performance.now(); let tokens = 0, firstAt = 0;
+  const draw = painter(ai);
   try {
     const res = await fetch(`${baseUrl()}/api/chat`, {
       method:"POST", headers:{"Content-Type":"application/json"}, signal: controller.signal,
-      body: JSON.stringify({ model:MODEL_NAME, messages:payload, stream:true, keep_alive:"60m", think:false,
-        options:{ num_ctx:4096, num_predict:768, temperature:0.3, top_p:0.9, repeat_penalty:1.1 } })
+      body: JSON.stringify({ ...body, stream:true })
     });
     if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "";
@@ -434,7 +494,7 @@ async function generate(){
           const tps = el > .3 ? (tokens/el).toFixed(1) : "--";
           ai.stats = `${tps} tok/s`;
           $("m-speed").textContent = tps; $("m-tokens").textContent = tokens;
-          paint();
+          draw();
         }
       }
     }
@@ -448,9 +508,14 @@ async function generate(){
       ai.stats = "انقطع"; setStatus("err","انقطع الاتصال بالسيرفر");
     }
   } finally {
-    clearInterval(timer); busy = false; controller = null;
-    paintAI(ai, false); updateSend(); save(); toBottom();
+    endGen(ai);
   }
+}
+
+function stopGen(){
+  if (activeJob && activeJob.job) {
+    fetch(`${baseUrl()}/cys/jobs/${activeJob.job}/cancel`, { method:"POST" }).catch(()=>{});
+  } else if (controller) controller.abort();
 }
 
 /* ---- Settings & new chat ---- */
@@ -460,12 +525,21 @@ $("scrim").onclick = () => openSheet(false);
 $("test-btn").onclick = check;
 $("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("انحفظ الرابط"); openSheet(false); check(); };
 $("new-chat").onclick = () => {
-  if (busy && controller) controller.abort();
+  if (busy) { stopGen(); activeJob = null; }
   messages = []; save(); renderEmpty(); toast("محادثة جديدة");
 };
 
 renderAll();
 check();
+// إذا فيه رد كان شغّال لما سكّرت الصفحة، نكمّله من السيرفر
+(function resume(){
+  const last = messages[messages.length-1];
+  if (!last || last.role !== "assistant" || !last.job) return;
+  busy = true; updateSend(); paintAI(last, true);
+  const t0 = performance.now();
+  timer = setInterval(() => { $("m-time").textContent = ((performance.now()-t0)/1000).toFixed(1)+"s"; }, 100);
+  pollJob(last);
+})();
 </script>
 </body>
 </html>
