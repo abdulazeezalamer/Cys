@@ -4,210 +4,330 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Cys">
-    <title>Cyber Yas System | Cys</title>
+    <meta name="apple-mobile-web-app-title" content="Cys AI">
+    <title>Cys AI | مساعد الذكاء الاصطناعي</title>
     <style>
         :root {
-            --bg-dark: #0a0e14;
-            --panel-bg: #11161f;
-            --border-color: #1e293b;
-            --accent-green: #10b981;
-            --accent-amber: #f59e0b;
-            --text-main: #e2e8f0;
+            --bg-main: #0b0f17;
+            --bg-card: #131926;
+            --bg-input: #192132;
+            --border: #243044;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+            --text: #f1f5f9;
             --text-muted: #94a3b8;
-            --danger: #ef4444;
         }
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Helvetica, Arial, sans-serif;
         }
+
         body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
+            background-color: var(--bg-main);
+            color: var(--text);
             display: flex;
             flex-direction: column;
             height: 100dvh;
             overflow: hidden;
         }
 
+        /* الشريط العلوي */
         header {
-            background-color: var(--panel-bg);
-            border-bottom: 1px solid var(--border-color);
-            padding: 12px 16px;
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 18px;
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 12px;
             justify-content: space-between;
             align-items: center;
         }
+
         .brand {
             display: flex;
             align-items: center;
             gap: 10px;
         }
+
         .status-dot {
             width: 10px;
             height: 10px;
-            background-color: var(--accent-amber);
             border-radius: 50%;
-            box-shadow: 0 0 8px var(--accent-amber);
+            background-color: var(--amber);
+            box-shadow: 0 0 8px var(--amber);
+            transition: all 0.3s ease;
         }
         .status-dot.ok {
-            background-color: var(--accent-green);
-            box-shadow: 0 0 8px var(--accent-green);
+            background-color: var(--green);
+            box-shadow: 0 0 8px var(--green);
         }
         .status-dot.err {
-            background-color: var(--danger);
-            box-shadow: 0 0 8px var(--danger);
+            background-color: var(--red);
+            box-shadow: 0 0 8px var(--red);
         }
+
         .brand h1 {
-            font-size: 16px;
+            font-size: 17px;
             font-weight: 700;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+            color: var(--text);
         }
         .brand span {
-            color: var(--accent-green);
-            font-family: monospace;
+            font-size: 12px;
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.12);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 600;
         }
-        .header-controls {
+
+        .controls {
             display: flex;
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
         }
+
         .endpoint-input {
-            background-color: var(--bg-dark);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 6px 10px;
-            border-radius: 6px;
+            background-color: var(--bg-main);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 7px 12px;
+            border-radius: 8px;
             font-size: 12px;
-            font-family: monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             direction: ltr;
-            width: 230px;
+            width: 250px;
+            outline: none;
         }
-        .small-btn {
-            background-color: #1e293b;
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-            padding: 6px 10px;
-            border-radius: 6px;
+        .endpoint-input:focus {
+            border-color: var(--accent);
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-input);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 7px 12px;
+            border-radius: 8px;
             font-size: 12px;
+            font-weight: 600;
             cursor: pointer;
+            transition: border-color 0.2s;
         }
-        .small-btn:hover {
-            border-color: var(--accent-green);
+        .btn-secondary:hover {
+            border-color: var(--accent);
         }
+
         .badge {
             font-size: 11px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 6px;
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+        .badge.ok {
             background: rgba(16, 185, 129, 0.15);
-            color: var(--accent-green);
-            padding: 4px 8px;
-            border-radius: 4px;
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            font-family: monospace;
+            color: var(--green);
+            border-color: rgba(16, 185, 129, 0.3);
         }
         .badge.err {
             background: rgba(239, 68, 68, 0.15);
-            color: var(--danger);
-            border-color: rgba(239, 68, 68, 0.35);
+            color: var(--red);
+            border-color: rgba(239, 68, 68, 0.3);
         }
 
-        /* شريط المحرار التكتيكي */
-        #diagnostic-bar {
-            background-color: #0d131f;
-            border-bottom: 1px solid var(--border-color);
-            padding: 8px 16px;
+        /* شريط المراقبة الحية لما يحدث الآن */
+        .telemetry-bar {
+            background-color: #0e1420;
+            border-bottom: 1px solid var(--border);
+            padding: 8px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
             font-size: 12px;
-            font-family: monospace;
-            color: var(--accent-amber);
+            color: var(--text-muted);
         }
 
+        .telemetry-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spinner {
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(59, 130, 246, 0.25);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+        .spinner.active {
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .telemetry-metrics {
+            display: flex;
+            gap: 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+        }
+        .metric-item strong {
+            color: var(--text);
+        }
+
+        /* منطقة المحادثة */
         #chat-box {
             flex: 1;
             overflow-y: auto;
-            padding: 16px;
+            padding: 20px 16px;
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 16px;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
         }
+
         .message {
             max-width: 85%;
-            padding: 12px 14px;
-            border-radius: 10px;
-            font-size: 14px;
-            line-height: 1.6;
-            position: relative;
+            padding: 14px 16px;
+            border-radius: 14px;
+            font-size: 15px;
+            line-height: 1.65;
             white-space: pre-wrap;
             word-wrap: break-word;
         }
+
         .msg-user {
-            background-color: #1e293b;
+            background-color: var(--accent);
+            color: #ffffff;
             align-self: flex-start;
-            border-bottom-right-radius: 2px;
+            border-bottom-right-radius: 4px;
         }
+
         .msg-ai {
-            background-color: var(--panel-bg);
-            border: 1px solid var(--border-color);
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text);
             align-self: flex-end;
-            border-bottom-left-radius: 2px;
-        }
-        .msg-header {
-            font-size: 11px;
-            color: var(--accent-green);
-            margin-bottom: 4px;
-            font-family: monospace;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+            min-width: 220px;
         }
 
-        .input-container {
-            background-color: var(--panel-bg);
-            border-top: 1px solid var(--border-color);
-            padding: 12px;
-            display: flex;
-            gap: 8px;
-            padding-bottom: calc(12px + env(safe-area-inset-bottom));
-        }
-        input[type="text"] {
-            flex: 1;
-            background-color: var(--bg-dark);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 16px;
-            outline: none;
-        }
-        input[type="text"]:focus {
-            border-color: var(--accent-green);
-        }
-        button#send-btn {
-            background-color: var(--accent-green);
-            color: #052e16;
-            border: none;
-            padding: 0 18px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        button#send-btn:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
-
-        .footer {
+        .msg-meta {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 6px 14px;
+            gap: 12px;
             font-size: 11px;
             color: var(--text-muted);
-            font-family: monospace;
-            background: var(--panel-bg);
-            border-top: 1px solid var(--border-color);
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* صندوق عرض مسار التفكير الداخلي */
+        .thinking-box {
+            background-color: rgba(11, 15, 23, 0.75);
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .thinking-box summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--amber);
+            user-select: none;
+        }
+        .thinking-content {
+            margin-top: 8px;
+            direction: ltr;
+            text-align: left;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11.5px;
+            line-height: 1.5;
+            max-height: 180px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .answer-content {
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        /* شريط الإدخال */
+        .input-wrapper {
+            background-color: var(--bg-card);
+            border-top: 1px solid var(--border);
+            padding: 12px 16px;
+            padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        }
+
+        .input-container {
+            max-width: 900px;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"]#user-input {
+            flex: 1;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 13px 16px;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]#user-input:focus {
+            border-color: var(--accent);
+        }
+
+        button#send-btn {
+            background-color: var(--accent);
+            color: #ffffff;
+            border: none;
+            padding: 0 22px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button#send-btn:hover:not(:disabled) {
+            background-color: var(--accent-hover);
+        }
+        button#send-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 600px) {
+            .endpoint-input { width: 170px; }
+            .message { max-width: 92%; }
         }
     </style>
 </head>
@@ -216,50 +336,61 @@
     <header>
         <div class="brand">
             <div class="status-dot" id="status-dot"></div>
-            <h1>Cyber Yas <span>[Cys]</span></h1>
+            <h1>Cys AI</h1>
+            <span>sakura-jais</span>
         </div>
-        <div class="header-controls">
-            <input type="text" id="api-endpoint" class="endpoint-input" value="http://localhost:11434" title="رابط Ollama API أو نفق HTTPS">
-            <button type="button" id="save-endpoint" class="small-btn">حفظ</button>
-            <button type="button" id="clear-chat" class="small-btn">مسح</button>
-            <div class="badge" id="status-badge">CHECKING</div>
+        <div class="controls">
+            <input type="text" id="api-endpoint" class="endpoint-input" value="https://fell-chat-plus-sing.trycloudflare.com" title="رابط السيرفر">
+            <button type="button" id="save-endpoint" class="btn-secondary">حفظ الرابط</button>
+            <button type="button" id="clear-chat" class="btn-secondary">محادثة جديدة</button>
+            <div class="badge" id="status-badge">جاري الفحص</div>
         </div>
     </header>
 
-    <!-- محرار النظام التكتيكي -->
-    <div id="diagnostic-bar">[*] جاري فحص الاتصال بمحرك Ollama والنموذج sakura-jais...</div>
+    <!-- شريط المراقبة الحية لما يحدث الآن -->
+    <div class="telemetry-bar">
+        <div class="telemetry-status">
+            <div class="spinner" id="activity-spinner"></div>
+            <span id="live-status-text">جاري التحقق من اتصال السيرفر...</span>
+        </div>
+        <div class="telemetry-metrics">
+            <span class="metric-item">الزمن: <strong id="metric-time">0.0s</strong></span>
+            <span class="metric-item">السرعة: <strong id="metric-speed">--</strong></span>
+            <span class="metric-item">التوكنز: <strong id="metric-tokens">0</strong></span>
+        </div>
+    </div>
 
     <div id="chat-box"></div>
 
-    <div class="input-container">
-        <input type="text" id="user-input" placeholder="أدخل الأمر التكتيكي هنا..." dir="auto" autocomplete="off">
-        <button id="send-btn" disabled>إرسال</button>
-    </div>
-
-    <div class="footer">
-        <span>العمارة: GitHub Pages + Ollama (sakura-jais)</span>
-        <span id="conn-state">الحالة: جاري الفحص</span>
+    <div class="input-wrapper">
+        <div class="input-container">
+            <input type="text" id="user-input" placeholder="اكتب رسالتك هنا..." dir="auto" autocomplete="off">
+            <button id="send-btn" disabled>إرسال</button>
+        </div>
     </div>
 
     <script>
         const MODEL_NAME = "sakura-jais";
-        const STORAGE_KEY = "cys_ollama_endpoint";
+        const STORAGE_KEY = "cys_ollama_endpoint_v2";
+        const DEFAULT_ENDPOINT = "https://fell-chat-plus-sing.trycloudflare.com";
 
         const chatBox = document.getElementById("chat-box");
         const userInput = document.getElementById("user-input");
         const sendBtn = document.getElementById("send-btn");
-        const diagnosticBar = document.getElementById("diagnostic-bar");
         const statusDot = document.getElementById("status-dot");
         const statusBadge = document.getElementById("status-badge");
-        const connState = document.getElementById("conn-state");
         const apiEndpointInput = document.getElementById("api-endpoint");
         const saveEndpointBtn = document.getElementById("save-endpoint");
         const clearChatBtn = document.getElementById("clear-chat");
 
+        const activitySpinner = document.getElementById("activity-spinner");
+        const liveStatusText = document.getElementById("live-status-text");
+        const metricTime = document.getElementById("metric-time");
+        const metricSpeed = document.getElementById("metric-speed");
+        const metricTokens = document.getElementById("metric-tokens");
+
         const savedUrl = localStorage.getItem(STORAGE_KEY);
-        if (savedUrl) {
-            apiEndpointInput.value = savedUrl;
-        }
+        apiEndpointInput.value = savedUrl ? savedUrl : DEFAULT_ENDPOINT;
 
         function getBaseUrl() {
             return apiEndpointInput.value.trim().replace(/\/+$/, "");
@@ -268,29 +399,53 @@
         let messages = [
             {
                 role: "assistant",
-                content: "النظام العسكري سايبرياس (Cys) متصل بـ sakura-jais وجاهز لتلقي الأوامر."
+                content: "أهلاً بك! النظام متصل وجاهز للإجابة على أسئلتك.",
+                thinking: "",
+                stats: "جاهز"
             }
         ];
         let isGenerating = false;
+        let timerInterval = null;
+
+        function startTimer() {
+            const startTime = performance.now();
+            metricTime.textContent = "0.0s";
+            timerInterval = setInterval(() => {
+                const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+                metricTime.textContent = `${elapsed}s`;
+            }, 100);
+            return startTime;
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function setLiveActivity(active, text, color = "var(--text-muted)") {
+            activitySpinner.className = active ? "spinner active" : "spinner";
+            liveStatusText.style.color = color;
+            liveStatusText.textContent = text;
+        }
 
         function setOfflineUI(reasonText) {
             statusDot.className = "status-dot err";
             statusBadge.className = "badge err";
-            statusBadge.textContent = "OFFLINE";
-            connState.textContent = "الحالة: غير متصل";
-            diagnosticBar.style.color = "var(--danger)";
-            diagnosticBar.textContent = "[!] " + reasonText;
+            statusBadge.textContent = "غير متصل";
+            if (!isGenerating) {
+                setLiveActivity(false, reasonText, "var(--red)");
+            }
             sendBtn.disabled = true;
         }
 
         function setOnlineUI(infoText) {
             statusDot.className = "status-dot ok";
-            statusBadge.className = "badge";
-            statusBadge.textContent = "ONLINE";
-            connState.textContent = "الحالة: متصل";
-            diagnosticBar.style.color = "var(--accent-green)";
-            diagnosticBar.textContent = "[✓] " + infoText;
+            statusBadge.className = "badge ok";
+            statusBadge.textContent = "متصل";
             if (!isGenerating) {
+                setLiveActivity(false, infoText, "var(--green)");
                 sendBtn.disabled = false;
             }
         }
@@ -304,12 +459,29 @@
                     div.textContent = msg.content;
                 } else {
                     div.className = "message msg-ai";
-                    const header = document.createElement("div");
-                    header.className = "msg-header";
-                    header.textContent = `SYSTEM // ${MODEL_NAME.toUpperCase()}`;
+
+                    const meta = document.createElement("div");
+                    meta.className = "msg-meta";
+                    meta.innerHTML = `<span>المساعد الذكي (${MODEL_NAME})</span><span>${msg.stats || ""}</span>`;
+                    div.appendChild(meta);
+
+                    if (msg.thinking && msg.thinking.trim()) {
+                        const details = document.createElement("details");
+                        details.className = "thinking-box";
+                        if (!msg.content.trim()) details.open = true;
+                        const summary = document.createElement("summary");
+                        summary.textContent = "مسار التفكير الداخلي للنموذج (اضغط للعرض/الإخفاء)";
+                        const thinkBody = document.createElement("div");
+                        thinkBody.className = "thinking-content";
+                        thinkBody.textContent = msg.thinking;
+                        details.appendChild(summary);
+                        details.appendChild(thinkBody);
+                        div.appendChild(details);
+                    }
+
                     const body = document.createElement("div");
+                    body.className = "answer-content";
                     body.textContent = msg.content;
-                    div.appendChild(header);
                     div.appendChild(body);
                 }
                 chatBox.appendChild(div);
@@ -320,19 +492,14 @@
         async function checkOllamaConnection() {
             const baseUrl = getBaseUrl();
             if (!baseUrl) {
-                setOfflineUI("يرجى إدخال رابط Ollama صالح.");
-                return;
-            }
-
-            if (window.location.protocol === "https:" && baseUrl.startsWith("http://") && !baseUrl.includes("localhost") && !baseUrl.includes("127.0.0.1")) {
-                setOfflineUI("تحذير Mixed Content: الصفحة تعمل بـ HTTPS والرابط بـ HTTP.");
+                setOfflineUI("يرجى إدخال رابط السيرفر في الأعلى.");
                 return;
             }
 
             try {
                 const res = await fetch(`${baseUrl}/api/tags`, { method: "GET" });
                 if (!res.ok) {
-                    setOfflineUI(`تعذر الوصول إلى Ollama (HTTP ${res.status}).`);
+                    setOfflineUI(`خطأ في الاتصال بالسيرفر (HTTP ${res.status})`);
                     return;
                 }
                 const data = await res.json();
@@ -340,12 +507,12 @@
                 const found = models.some(name => name === MODEL_NAME || name.startsWith(`${MODEL_NAME}:`));
 
                 if (found) {
-                    setOnlineUI(`متصل بـ ${baseUrl} | النموذج ${MODEL_NAME} جاهز.`);
+                    setOnlineUI(`السيرفر متصل بنجاح — النموذج ${MODEL_NAME} جاهز للاستقبال.`);
                 } else {
-                    setOnlineUI(`متصل بـ ${baseUrl} | تحذير: النموذج ${MODEL_NAME} غير ظاهر في /api/tags.`);
+                    setOnlineUI(`متصل بالسيرفر، لكن النموذج ${MODEL_NAME} غير مدرج حالياً.`);
                 }
             } catch (err) {
-                setOfflineUI("تعذر الاتصال بـ Ollama. تأكد من تشغيل السيرفر وضبط CORS (OLLAMA_ORIGINS) أو رابط HTTPS.");
+                setOfflineUI("تعذر الوصول للسيرفر. تأكد من أن النفق (Cloudflare) يعمل.");
             }
         }
 
@@ -357,13 +524,23 @@
             userInput.value = "";
             isGenerating = true;
             sendBtn.disabled = true;
+            metricTokens.textContent = "0";
+            metricSpeed.textContent = "--";
 
             messages.push({ role: "user", content: text });
-            const assistantMsg = { role: "assistant", content: "جاري المعالجة..." };
+            const assistantMsg = {
+                role: "assistant",
+                content: "",
+                thinking: "",
+                stats: "جاري الاتصال..."
+            };
             messages.push(assistantMsg);
             renderMessages();
 
-            const lastAiBody = chatBox.lastElementChild?.querySelector("div:nth-child(2)");
+            const startTime = startTimer();
+            setLiveActivity(true, "تم إرسال الطلب إلى السيرفر، بانتظار بدء المعالجة...", "var(--amber)");
+
+            let tokenCount = 0;
 
             try {
                 const payloadMessages = messages.slice(0, -1).map(m => ({
@@ -377,7 +554,12 @@
                     body: JSON.stringify({
                         model: MODEL_NAME,
                         messages: payloadMessages,
-                        stream: true
+                        stream: true,
+                        options: {
+                            num_ctx: 2048,
+                            num_predict: 1024,
+                            temperature: 0.7
+                        }
                     })
                 });
 
@@ -385,47 +567,71 @@
                     throw new Error(`HTTP ${res.status}`);
                 }
 
-                assistantMsg.content = "";
-                if (lastAiBody) lastAiBody.textContent = "";
-
                 const reader = res.body.getReader();
                 const decoder = new TextDecoder();
+                let buffer = "";
 
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) break;
 
-                    const chunk = decoder.decode(value, { stream: true });
-                    const lines = chunk.split("\n").filter(Boolean);
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop();
 
                     for (const line of lines) {
+                        if (!line.trim()) continue;
                         try {
                             const parsed = JSON.parse(line);
-                            if (parsed.message && typeof parsed.message.content === "string") {
-                                assistantMsg.content += parsed.message.content;
-                                if (lastAiBody) {
-                                    lastAiBody.textContent = assistantMsg.content;
-                                }
-                                chatBox.scrollTop = chatBox.scrollHeight;
+                            const msgObj = parsed.message || {};
+
+                            if (typeof msgObj.thinking === "string" && msgObj.thinking.length > 0) {
+                                assistantMsg.thinking += msgObj.thinking;
+                                tokenCount++;
+                                setLiveActivity(true, "النموذج يفكر ويحلل السؤال في الخلفية...", "var(--amber)");
                             }
+
+                            if (typeof msgObj.content === "string" && msgObj.content.length > 0) {
+                                assistantMsg.content += msgObj.content;
+                                tokenCount++;
+                                setLiveActivity(true, "النموذج يكتب الإجابة الآن...", "var(--accent)");
+                            }
+
+                            const elapsedSec = (performance.now() - startTime) / 1000;
+                            metricTokens.textContent = tokenCount;
+                            if (elapsedSec > 0.2) {
+                                const tps = (tokenCount / elapsedSec).toFixed(1);
+                                metricSpeed.textContent = `${tps} tok/s`;
+                                assistantMsg.stats = `${elapsedSec.toFixed(1)}s | ${tps} tok/s`;
+                            }
+
+                            renderMessages();
                         } catch (_) {
-                            // تجاهل الأسطر غير المكتملة
+                            // تجاهل الأجزاء غير المكتملة حتى تكتمل في الدفعة التالية
                         }
                     }
                 }
 
-                if (!assistantMsg.content.trim()) {
-                    assistantMsg.content = "لم يرد النموذج بأي نص.";
-                    if (lastAiBody) lastAiBody.textContent = assistantMsg.content;
+                if (!assistantMsg.content.trim() && !assistantMsg.thinking.trim()) {
+                    assistantMsg.content = "لم يُرجع النموذج أي نص لهذه الرسالة.";
+                } else if (!assistantMsg.content.trim() && assistantMsg.thinking.trim()) {
+                    assistantMsg.content = "انتهى النموذج عند مرحلة التفكير الداخلي أعلاه دون صياغة رد نهائي منفصل.";
                 }
+
+                const totalSec = ((performance.now() - startTime) / 1000).toFixed(1);
+                setLiveActivity(false, `اكتمل الرد خلال ${totalSec} ثانية.`, "var(--green)");
+                renderMessages();
+
             } catch (err) {
-                assistantMsg.content = "فشل إرسال الأمر إلى النموذج. تحقق من اتصال Ollama وإعدادات CORS.";
-                if (lastAiBody) lastAiBody.textContent = assistantMsg.content;
+                assistantMsg.content = "حدث خطأ أثناء الاتصال بالسيرفر. يرجى التحقق من الرابط وحالة الاتصال.";
+                assistantMsg.stats = "فشل الطلب";
+                setLiveActivity(false, "فشل إرسال الطلب إلى السيرفر.", "var(--red)");
+                renderMessages();
             } finally {
+                stopTimer();
                 isGenerating = false;
                 sendBtn.disabled = false;
                 userInput.focus();
-                chatBox.scrollTop = chatBox.scrollHeight;
             }
         }
 
@@ -439,9 +645,14 @@
             messages = [
                 {
                     role: "assistant",
-                    content: "تم مسح سجل المحادثة. النظام جاهز لأمر جديد."
+                    content: "تم بدء محادثة جديدة. تفضل بطرح سؤالك.",
+                    thinking: "",
+                    stats: "جاهز"
                 }
             ];
+            metricTime.textContent = "0.0s";
+            metricSpeed.textContent = "--";
+            metricTokens.textContent = "0";
             renderMessages();
         });
 
@@ -452,7 +663,7 @@
 
         renderMessages();
         checkOllamaConnection();
-        setInterval(checkOllamaConnection, 10000);
+        setInterval(checkOllamaConnection, 15000);
     </script>
 </body>
 </html>
