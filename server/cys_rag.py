@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""CYS RAG — يجاوب من ملفات الأرشيف.
+
+POST /cys/chat    نفس شكل /api/chat حق Ollama (بث NDJSON)، بس قبل الجواب
+                  يدوّر في المقاطع ويعطي الموديل أقربها، وأول سطر في البث
+                  فيه {"sources": [...]}.
+GET  /cys/search?q=...   يرجّع أقرب المقاطع (للفحص)
+GET  /cys/health
+
+الفهرس: Saqr_chunks.jsonl + Saqr_emb/emb_*.npy (multilingual-e5-base, مطبّع).
+"""
+import glob, json, os, threading, time, urllib.parse, urllib.request
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
+BASE = os.path.expanduser(os.environ.get("CYS_RAG_DIR", "~/rag"))
+OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+PORT = int(os.environ.get("CYS_RAG_PORT", "11436"))
+TOP_K = int(os.environ.get("CYS_TOP_K", "6"))
+MIN_SCORE = float(os.environ.get("CYS_MIN_SCORE", "0.78"))
+
+print("loading chunks…", flush=True)
+META = []
+with open(f"{BASE}/Saqr_chunks.jsonl", encoding="utf-8") as fh:
+    for line in fh:
+        o = json.loads(line)
+        META.append((o.get("src", ""), str(o.get("page", "")), o.get("text", "")))
+print("loading embeddings…", flush=True)
+E = np.concatenate([np.load(f) for f in sorted(glob.glob(f"{BASE}/Saqr_emb/emb_*.npy"))]).astype(np.float16)
+assert len(E) == len(META), (len(E), len(META))
+
+tok = Tokenizer.from_file(f"{BASE}/e5/tokenizer.json")
+tok.enable_truncation(max_length=256)
+so = ort.SessionOptions()
+so.intra_op_num_threads = 2
+sess = ort.InferenceSession(f"{BASE}/e5/model.onnx", so, providers=["CPUExecutionProvider"])
+INPUTS = {i.name for i in sess.get_inputs()}
+emb_lock = threading.Lock()
+print(f"ready: {len(META)} chunks", flush=True)
+
+
+def embed_query(q):
+    enc = tok.encode("query: " + q)
+    ids = np.array([enc.ids], dtype=np.int64)
+    mask = np.array([enc.attention_mask], dtype=np.int64)
+    feed = {"input_ids": ids, "attention_mask": mask}
+    if "token_type_ids" in INPUTS:
+        feed["token_type_ids"] = np.zeros_like(ids)
+    with emb_lock:
+        out = sess.run(None, feed)[0][0]
+    m = mask[0][:, None].astype(np.float32)
+    v = (out * m).sum(0) / m.sum()
+    return (v / np.linalg.norm(v)).astype(np.float16)
+
+
+def search(q, k=TOP_K):
+    s = E @ embed_query(q)
+    idx = np.argpartition(-s, k)[:k]
+    idx = idx[np.argsort(-s[idx])]
+    return [{"src": META[i][0], "page": META[i][1], "text": META[i][2], "score": round(float(s[i]), 3)} for i in idx]
+
+
+def build_context(hits):
+    return "\n\n".join(f"[{n}] ({h['src']}، صفحة {h['page']})\n{h['text']}" for n, h in enumerate(hits, 1))
+
+
+RAG_RULES = ("استخدم المقاطع التالية من الأرشيف إذا كانت لها علاقة بالسؤال، واذكر رقم المقطع بين قوسين مثل [1] "
+             "عند الاعتماد عليه. إذا لم تكن فيها إجابة فأجب من معرفتك العامة وقل إن الأرشيف لا يذكر ذلك.\n\n")
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def send_json(self, code, obj):
+        data = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.cors()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def chunk(self, data):
+        self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+        self.wfile.flush()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.cors()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/cys/health":
+            return self.send_json(200, {"ok": True, "chunks": len(META)})
+        if u.path == "/cys/search":
+            q = urllib.parse.parse_qs(u.query).get("q", [""])[0]
+            if not q:
+                return self.send_json(400, {"error": "q"})
+            t = time.time()
+            hits = search(q)
+            return self.send_json(200, {"ms": int((time.time() - t) * 1000), "hits": hits})
+        return self.send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/cys/chat":
+            return self.send_json(404, {"error": "not found"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        except ValueError:
+            return self.send_json(400, {"error": "bad json"})
+        msgs = body.get("messages") or []
+        q = next((m.get("content", "") for m in reversed(msgs) if m.get("role") == "user"), "")
+        hits = [h for h in search(q) if h["score"] >= MIN_SCORE] if q.strip() else []
+        if hits:
+            ctx = {"role": "system", "content": RAG_RULES + "المقاطع:\n" + build_context(hits)}
+            # نحط المقاطع قبل آخر رسالة من المستخدم
+            last = max(i for i, m in enumerate(msgs) if m.get("role") == "user")
+            msgs = msgs[:last] + [ctx] + msgs[last:]
+        body["messages"] = msgs
+        body["stream"] = True
+
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            src = [{"n": n, "src": h["src"], "page": h["page"], "score": h["score"]} for n, h in enumerate(hits, 1)]
+            self.chunk((json.dumps({"sources": src}, ensure_ascii=False) + "\n").encode())
+            req = urllib.request.Request(f"{OLLAMA}/api/chat", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=900) as res:
+                while True:
+                    line = res.readline()
+                    if not line:
+                        break
+                    self.chunk(line)
+            self.wfile.write(b"0\r\n\r\n")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa: BLE001
+            try:
+                self.chunk((json.dumps({"error": str(e)}) + "\n").encode())
+                self.wfile.write(b"0\r\n\r\n")
+            except Exception:  # noqa: BLE001
+                pass
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
