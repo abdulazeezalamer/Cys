@@ -19,8 +19,8 @@ from tokenizers import Tokenizer
 BASE = os.path.expanduser(os.environ.get("CYS_RAG_DIR", "~/rag"))
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 PORT = int(os.environ.get("CYS_RAG_PORT", "11436"))
-TOP_K = int(os.environ.get("CYS_TOP_K", "6"))
-MIN_SCORE = float(os.environ.get("CYS_MIN_SCORE", "0.78"))
+TOP_K = int(os.environ.get("CYS_TOP_K", "5"))
+MIN_SCORE = float(os.environ.get("CYS_MIN_SCORE", "0.80"))
 
 print("loading chunks…", flush=True)
 META = []
@@ -56,19 +56,33 @@ def embed_query(q):
     return (v / np.linalg.norm(v)).astype(np.float16)
 
 
+def _key(text):
+    return "".join(text.split())[:300]
+
+
 def search(q, k=TOP_K):
     s = E @ embed_query(q)
-    idx = np.argpartition(-s, k)[:k]
-    idx = idx[np.argsort(-s[idx])]
-    return [{"src": META[i][0], "page": META[i][1], "text": META[i][2], "score": round(float(s[i]), 3)} for i in idx]
+    pool = np.argpartition(-s, k * 6)[:k * 6]
+    pool = pool[np.argsort(-s[pool])]
+    out, seen = [], set()
+    for i in pool:          # نشيل المقاطع المكررة (نفس الكراسة بأكثر من نسخة)
+        key = _key(META[i][2])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"src": META[i][0], "page": META[i][1], "text": META[i][2], "score": round(float(s[i]), 3)})
+        if len(out) == k:
+            break
+    return out
 
 
 def build_context(hits):
     return "\n\n".join(f"[{n}] ({h['src']}، صفحة {h['page']})\n{h['text']}" for n, h in enumerate(hits, 1))
 
 
-RAG_RULES = ("استخدم المقاطع التالية من الأرشيف إذا كانت لها علاقة بالسؤال، واذكر رقم المقطع بين قوسين مثل [1] "
-             "عند الاعتماد عليه. إذا لم تكن فيها إجابة فأجب من معرفتك العامة وقل إن الأرشيف لا يذكر ذلك.\n\n")
+RAG_RULES = ("أجب عن السؤال اعتماداً على المقاطع التالية من الأرشيف فقط، واذكر رقم المقطع بين قوسين مثل [1] بعد كل معلومة. "
+             "لا تضف معلومات من خارج المقاطع، ولا تخترع أسماء أو أرقاماً. "
+             "إذا لم تتضمن المقاطع إجابة عن السؤال فقل بوضوح: «لا تتوفر معلومات عن ذلك في الأرشيف».\n\n")
 
 
 class H(BaseHTTPRequestHandler):
