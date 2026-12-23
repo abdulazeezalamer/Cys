@@ -19,8 +19,9 @@ from tokenizers import Tokenizer
 BASE = os.path.expanduser(os.environ.get("CYS_RAG_DIR", "~/rag"))
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 PORT = int(os.environ.get("CYS_RAG_PORT", "11436"))
-TOP_K = int(os.environ.get("CYS_TOP_K", "5"))
-MIN_SCORE = float(os.environ.get("CYS_MIN_SCORE", "0.80"))
+TOP_K = int(os.environ.get("CYS_TOP_K", "3"))
+CHUNK_CHARS = int(os.environ.get("CYS_CHUNK_CHARS", "650"))
+MIN_SCORE = float(os.environ.get("CYS_MIN_SCORE", "0.84"))
 
 print("loading chunks…", flush=True)
 META = []
@@ -77,7 +78,17 @@ def search(q, k=TOP_K):
 
 
 def build_context(hits):
-    return "\n\n".join(f"[{n}] ({h['src']}، صفحة {h['page']})\n{h['text']}" for n, h in enumerate(hits, 1))
+    return "\n\n".join(f"[{n}] ({h['src']}، صفحة {h['page']})\n{h['text'][:CHUNK_CHARS]}" for n, h in enumerate(hits, 1))
+
+
+GREETINGS = ("مرحبا", "مرحباً", "هلا", "اهلا", "أهلا", "أهلاً", "السلام", "سلام", "صباح", "مساء", "شكرا", "شكراً", "كيف حالك", "شلونك", "هاي", "hi", "hello")
+
+
+def needs_archive(q):
+    q = q.strip()
+    if len(q.split()) < 3:          # تحية أو كلمة قصيرة: بدون بحث، الرد يصير فوري
+        return False
+    return not any(q.startswith(g) and len(q.split()) <= 4 for g in GREETINGS)
 
 
 RAG_RULES = ("أجب عن السؤال اعتماداً على المقاطع التالية من الأرشيف فقط، واذكر رقم المقطع بين قوسين مثل [1] بعد كل معلومة. "
@@ -137,7 +148,7 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "bad json"})
         msgs = body.get("messages") or []
         q = next((m.get("content", "") for m in reversed(msgs) if m.get("role") == "user"), "")
-        hits = [h for h in search(q) if h["score"] >= MIN_SCORE] if q.strip() else []
+        hits = [h for h in search(q) if h["score"] >= MIN_SCORE] if needs_archive(q) else []
         if hits:
             ctx = {"role": "system", "content": RAG_RULES + "المقاطع:\n" + build_context(hits)}
             # نحط المقاطع قبل آخر رسالة من المستخدم
