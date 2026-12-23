@@ -9,7 +9,7 @@ GET  /cys/health
 
 الفهرس: Saqr_chunks.jsonl + Saqr_emb/emb_*.npy (multilingual-e5-base, مطبّع).
 """
-import glob, json, os, threading, time, urllib.parse, urllib.request
+import glob, json, os, threading, time, urllib.parse, urllib.request, uuid
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import numpy as np
@@ -63,7 +63,8 @@ def _key(text):
 
 def search(q, k=TOP_K):
     s = E @ embed_query(q)
-    pool = np.argpartition(-s, k * 6)[:k * 6]
+    m = min(k * 6, len(s) - 1)
+    pool = np.argpartition(-s, m)[:m + 1]
     pool = pool[np.argsort(-s[pool])]
     out, seen = [], set()
     for i in pool:          # نشيل المقاطع المكررة (نفس الكراسة بأكثر من نسخة)
@@ -94,6 +95,65 @@ def needs_archive(q):
 RAG_RULES = ("أجب عن السؤال اعتماداً على المقاطع التالية من الأرشيف فقط، واذكر رقم المقطع بين قوسين مثل [1] بعد كل معلومة. "
              "لا تضف معلومات من خارج المقاطع، ولا تخترع أسماء أو أرقاماً. "
              "إذا لم تتضمن المقاطع إجابة عن السؤال فقل بوضوح: «لا تتوفر معلومات عن ذلك في الأرشيف».\n\n")
+
+
+def prepare(body):
+    """يضيف مقاطع الأرشيف للرسائل إذا احتاج السؤال."""
+    msgs = list(body.get("messages") or [])
+    q = next((m.get("content", "") for m in reversed(msgs) if m.get("role") == "user"), "")
+    hits = [h for h in search(q) if h["score"] >= MIN_SCORE] if needs_archive(q) else []
+    if hits:
+        ctx = {"role": "system", "content": RAG_RULES + "المقاطع:\n" + build_context(hits)}
+        last = max(i for i, m in enumerate(msgs) if m.get("role") == "user")
+        msgs = msgs[:last] + [ctx] + msgs[last:]
+    body = dict(body, messages=msgs, stream=True)
+    src = [{"n": n, "src": h["src"], "page": h["page"], "score": h["score"]} for n, h in enumerate(hits, 1)]
+    return body, src
+
+
+# ---- الردود كمهام على السيرفر: تكمل حتى لو طلع المستخدم من الصفحة ----
+JOBS, JLOCK = {}, threading.Lock()
+
+
+def run_job(job, body):
+    t0 = time.time()
+    try:
+        body, job["sources"] = prepare(body)
+        job["status"] = "writing"
+        req = urllib.request.Request(f"{OLLAMA}/api/chat", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        first = None
+        with urllib.request.urlopen(req, timeout=900) as res:
+            for line in res:
+                if job["cancel"]:
+                    break
+                try:
+                    p = json.loads(line)
+                except ValueError:
+                    continue
+                if p.get("error"):
+                    job["error"] = str(p["error"]); break
+                piece = (p.get("message") or {}).get("content") or ""
+                if piece:
+                    first = first or time.time()
+                    with JLOCK:
+                        job["content"] += piece; job["tokens"] += 1
+                        el = time.time() - first
+                        job["tps"] = round(job["tokens"] / el, 1) if el > 0.3 else None
+                if p.get("done"):
+                    break
+    except Exception as e:  # noqa: BLE001
+        job["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        job["elapsed"] = round(time.time() - t0, 1)
+        job["done"] = True
+
+
+def cleanup_jobs():
+    now = time.time()
+    with JLOCK:
+        for k in [k for k, j in JOBS.items() if now - j["created"] > 6 * 3600]:
+            JOBS.pop(k, None)
 
 
 class H(BaseHTTPRequestHandler):
@@ -130,6 +190,19 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path == "/cys/health":
             return self.send_json(200, {"ok": True, "chunks": len(META)})
+        if u.path.startswith("/cys/jobs/"):
+            job = JOBS.get(u.path.split("/")[3])
+            if not job:
+                return self.send_json(404, {"error": "not found"})
+            try:
+                start = max(0, int(urllib.parse.parse_qs(u.query).get("from", ["0"])[0]))
+            except ValueError:
+                start = 0
+            with JLOCK:
+                return self.send_json(200, {"text": job["content"][start:], "length": len(job["content"]),
+                                            "done": job["done"], "error": job["error"], "status": job["status"],
+                                            "sources": job["sources"], "tokens": job["tokens"], "tps": job["tps"],
+                                            "elapsed": job["elapsed"], "cancelled": job["cancel"]})
         if u.path == "/cys/search":
             q = urllib.parse.parse_qs(u.query).get("q", [""])[0]
             if not q:
@@ -140,22 +213,29 @@ class H(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path.split("?")[0] != "/cys/chat":
+        path = self.path.split("?")[0]
+        if path.startswith("/cys/jobs/") and path.endswith("/cancel"):
+            job = JOBS.get(path.split("/")[3])
+            if job:
+                job["cancel"] = True
+            return self.send_json(200, {"ok": bool(job)})
+        if path not in ("/cys/chat", "/cys/jobs"):
             return self.send_json(404, {"error": "not found"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except ValueError:
             return self.send_json(400, {"error": "bad json"})
-        msgs = body.get("messages") or []
-        q = next((m.get("content", "") for m in reversed(msgs) if m.get("role") == "user"), "")
-        hits = [h for h in search(q) if h["score"] >= MIN_SCORE] if needs_archive(q) else []
-        if hits:
-            ctx = {"role": "system", "content": RAG_RULES + "المقاطع:\n" + build_context(hits)}
-            # نحط المقاطع قبل آخر رسالة من المستخدم
-            last = max(i for i, m in enumerate(msgs) if m.get("role") == "user")
-            msgs = msgs[:last] + [ctx] + msgs[last:]
-        body["messages"] = msgs
-        body["stream"] = True
+        if path == "/cys/jobs":
+            cleanup_jobs()
+            jid = uuid.uuid4().hex[:16]
+            job = {"content": "", "done": False, "error": None, "cancel": False, "status": "searching",
+                   "sources": [], "tokens": 0, "tps": None, "elapsed": None, "created": time.time()}
+            with JLOCK:
+                JOBS[jid] = job
+            threading.Thread(target=run_job, args=(job, body), daemon=True).start()
+            return self.send_json(200, {"id": jid})
+        body, src_list = prepare(body)
+        hits = src_list
 
         self.send_response(200)
         self.cors()
@@ -163,8 +243,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
         try:
-            src = [{"n": n, "src": h["src"], "page": h["page"], "score": h["score"]} for n, h in enumerate(hits, 1)]
-            self.chunk((json.dumps({"sources": src}, ensure_ascii=False) + "\n").encode())
+            self.chunk((json.dumps({"sources": hits}, ensure_ascii=False) + "\n").encode())
             req = urllib.request.Request(f"{OLLAMA}/api/chat", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=900) as res:
