@@ -1,13 +1,6 @@
 # سيرفر CYS (أوراكل)
 
-التركيب على السيرفر بالترتيب:
-
-```bash
-git clone https://github.com/abdulazeezalamer/Cys.git ~/Cys
-bash ~/Cys/server/install.sh        # الوسيط: الرد يكمّل لو طلعت من الصفحة + النفق
-bash ~/Cys/server/voice_install.sh  # الصوت: Piper للنطق و whisper.cpp للاستماع
-tunnel-url                          # يطلع رابط النفق، حطه في إعدادات الواجهة
-```
-
-الخدمات: `ollama`, `cys-relay` (11435), `cys-whisper` (8178), `cloudflared-quick`.
-فحص: `curl localhost:11435/cys/health`
+- الرابط الثابت: https://150-230-244-202.sslip.io (Caddy + HTTPS)
+- الخدمات: `ollama`، `cys-rag` (البحث في الأرشيف، 11436)، `caddy`، `cys-update.timer`
+- التحديث تلقائي: كل دقيقة يسحب السيرفر آخر نسخة من هذا المستودع، ويركّب `server/cys_rag.py` و`server/cys_update.sh` إذا تغيّرا.
+- فحص: `curl https://150-230-244-202.sslip.io/cys/health`
