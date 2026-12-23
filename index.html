@@ -245,7 +245,7 @@
 <script>
 const MODEL_NAME = "prutser/gemma-4-26B-A4B-it-ara-abliterated:Q4_K_S";
 const SYSTEM_PROMPT = "أنت مساعد عربي مباشر. جاوب على كل سؤال بوضوح وبدون مقدمات.";
-const DEFAULT_ENDPOINT = "https://fell-chat-plus-sing.trycloudflare.com";
+const DEFAULT_ENDPOINT = "https://150-230-244-202.sslip.io";
 const HISTORY_LIMIT = 8;
 const K_URL = "cys_ollama_endpoint_v2", K_CHAT = "cys_chat_v3";
 
@@ -257,7 +257,10 @@ const store = {
   get(k){ try { return localStorage.getItem(k); } catch(_) { return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(_) {} }
 };
-$("endpoint").value = store.get(K_URL) || DEFAULT_ENDPOINT;
+// الرابط الثابت: أي رابط trycloudflare قديم محفوظ في الجوال يتبدل لحاله
+const savedUrl = store.get(K_URL);
+$("endpoint").value = (!savedUrl || /trycloudflare\.com/.test(savedUrl)) ? DEFAULT_ENDPOINT : savedUrl;
+if (savedUrl && savedUrl !== $("endpoint").value) store.set(K_URL, $("endpoint").value);
 try { messages = JSON.parse(store.get(K_CHAT) || "[]").filter(m => m.content); } catch(_) { messages = []; }
 
 const baseUrl = () => $("endpoint").value.trim().replace(/\/+$/,"");
