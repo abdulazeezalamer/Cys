@@ -118,6 +118,9 @@
   .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
   @keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
   .actions{display:flex;gap:6px;margin-top:6px}
+  .sources{margin-top:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--muted);line-height:1.7}
+  .sources b{display:block;color:var(--text);font-size:12px;margin-bottom:2px}
+  .sources span{font-family:var(--mono);color:var(--accent)}
   .act{font-size:12px;color:var(--muted);padding:6px 10px;border-radius:10px;border:1px solid transparent;display:flex;align-items:center;gap:5px}
   .act:active{background:var(--panel);border-color:var(--line)}
   .act svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
@@ -195,8 +198,8 @@
 <header>
   <div class="logo">CYS</div>
   <div class="title">
-    <h1>Cyber Yas</h1>
-    <p><span class="dot" id="dot"></span><span id="status-text">جاري الاتصال…</span></p>
+    <h1>سايس</h1>
+    <p><span class="dot" id="dot"></span><span id="status-text">جارٍ الاتصال…</span></p>
   </div>
   <button class="icon-btn" id="new-chat" aria-label="محادثة جديدة">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -215,7 +218,7 @@
       <svg viewBox="0 0 24 24" id="send-icon"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
     </button>
   </div>
-  <div class="hint" id="hint">CYS · Gemma 4 على سيرفر خاص</div>
+  <div class="hint" id="hint">سايس · من تطوير عبدالعزيز الأمير</div>
 </div>
 
 <div id="settings">
@@ -225,13 +228,13 @@
     <h3>الإعدادات</h3>
     <div class="status-line"><span class="dot" id="dot2"></span><span id="status-detail">—</span></div>
     <div class="field">
-      <label for="endpoint">رابط السيرفر</label>
+      <label for="endpoint">رابط الخادم</label>
       <input id="endpoint" type="url" inputmode="url" autocomplete="off" spellcheck="false">
     </div>
     <div class="stat-grid">
       <div class="stat"><b id="m-time">0.0s</b><span>الزمن</span></div>
-      <div class="stat"><b id="m-speed">--</b><span>كلمة/ث</span></div>
-      <div class="stat"><b id="m-tokens">0</b><span>التوكنز</span></div>
+      <div class="stat"><b id="m-speed">--</b><span>رمز/ث</span></div>
+      <div class="stat"><b id="m-tokens">0</b><span>الرموز</span></div>
     </div>
     <div class="btns">
       <button class="btn" id="test-btn">فحص الاتصال</button>
@@ -244,7 +247,7 @@
 
 <script>
 const MODEL_NAME = "prutser/gemma-4-26B-A4B-it-ara-abliterated:Q4_K_S";
-const SYSTEM_PROMPT = "أنت مساعد عربي مباشر. جاوب على كل سؤال بوضوح وبدون مقدمات.";
+const SYSTEM_PROMPT = "أنت سايس (CYS)، نظام ذكاء اصطناعي من تطوير عبدالعزيز الأمير. إذا سُئلت عن هويتك أو عن الجهة التي طورتك فأجب بذلك فقط، ولا تذكر أي شركة أو نموذج آخر. أجب دائماً باللغة العربية الفصحى بأسلوب رسمي واضح وموجز.";
 const DEFAULT_ENDPOINT = "https://150-230-244-202.sslip.io";
 const HISTORY_LIMIT = 8;
 const K_URL = "cys_ollama_endpoint_v2", K_CHAT = "cys_chat_v3";
@@ -264,7 +267,7 @@ if (savedUrl && savedUrl !== $("endpoint").value) store.set(K_URL, $("endpoint")
 try { messages = JSON.parse(store.get(K_CHAT) || "[]").filter(m => m.content); } catch(_) { messages = []; }
 
 const baseUrl = () => $("endpoint").value.trim().replace(/\/+$/,"");
-const save = () => store.set(K_CHAT, JSON.stringify(messages.slice(-40).map(({role,content,stats}) => ({role,content,stats}))));
+const save = () => store.set(K_CHAT, JSON.stringify(messages.slice(-40).map(({role,content,stats,sources}) => ({role,content,stats,sources}))));
 
 function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),1800); }
 
@@ -297,16 +300,16 @@ function md(src){
 
 /* ---- Render ---- */
 const SUGGEST = [
-  ["فكرة","اقترح علي ٥ أفكار مشاريع تقنية"],
-  ["تلخيص","لخّص لي موضوع الذكاء الاصطناعي بنقاط"],
-  ["كتابة","اكتب لي رسالة رسمية قصيرة"],
-  ["شرح","اشرح لي الأمن السيبراني ببساطة"]
+  ["فكرة","اقترح خمس أفكار لمشاريع تقنية"],
+  ["تلخيص","لخّص موضوع الذكاء الاصطناعي في نقاط"],
+  ["كتابة","اكتب رسالة رسمية قصيرة"],
+  ["شرح","اشرح الأمن السيبراني بأسلوب مبسّط"]
 ];
 function renderEmpty(){
   wrap.innerHTML = `<div class="empty">
     <div class="big">CYS</div>
-    <h2>هلا وغلا 👋</h2>
-    <p>وش تبي تسأل اليوم؟</p>
+    <h2>أهلاً وسهلاً</h2>
+    <p>بماذا يمكنني مساعدتك اليوم؟</p>
     <div class="chips">${SUGGEST.map(([t,q])=>`<button class="chip" data-q="${esc(q)}"><small>${t}</small>${esc(q)}</button>`).join("")}</div>
   </div>`;
   wrap.querySelectorAll(".chip").forEach(b => b.onclick = () => { input.value = b.dataset.q; autosize(); send(); });
@@ -318,7 +321,7 @@ function rowUser(m){
 }
 function rowAI(m){
   const r = document.createElement("div"); r.className = "row ai";
-  r.innerHTML = `<div class="ai-head"><span class="mini">AI</span><span>CYS</span><span class="stats"></span></div>
+  r.innerHTML = `<div class="ai-head"><span class="mini">AI</span><span>سايس</span><span class="stats"></span></div>
     <div class="bubble-ai" dir="auto"></div>
     <div class="actions"></div>`;
   m._el = r; paintAI(m); return r;
@@ -330,11 +333,16 @@ function paintAI(m, live){
   b.classList.toggle("err", !!m.error);
   if (!m.content && live) b.innerHTML = `<div class="typing"><i></i><i></i><i></i></div>`;
   else b.innerHTML = md(m.content) + (live ? `<span class="cursor"></span>` : "");
+  let srcBox = r.querySelector(".sources");
+  if (!live && m.sources && m.sources.length && !m.error) {
+    if (!srcBox) { srcBox = document.createElement("div"); srcBox.className = "sources"; b.after(srcBox); }
+    srcBox.innerHTML = `<b>المصادر</b>` + m.sources.map(x => `<div><span>[${x.n}]</span> ${esc(x.src.replace(/^\d+_/, "").replace(/\.(pdf|docx?)$/i, ""))} · ص ${esc(String(x.page))}</div>`).join("");
+  } else if (srcBox) srcBox.remove();
   const a = r.querySelector(".actions");
   if (!live && m.content && !m.error) {
     a.innerHTML = `<button class="act" data-a="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>نسخ</button>`;
     a.querySelector('[data-a="copy"]').onclick = () => {
-      (navigator.clipboard ? navigator.clipboard.writeText(m.content) : Promise.reject()).then(()=>toast("تم النسخ")).catch(()=>toast("ما قدرت أنسخ"));
+      (navigator.clipboard ? navigator.clipboard.writeText(m.content) : Promise.reject()).then(()=>toast("تم النسخ")).catch(()=>toast("تعذّر النسخ"));
     };
   } else if (!live && m.error) {
     a.innerHTML = `<button class="act" data-a="retry">↻ إعادة المحاولة</button>`;
@@ -355,21 +363,21 @@ function toBottom(force){ if (force || stick) chat.scrollTop = chat.scrollHeight
 function setStatus(state, text){
   online = state === "ok";
   ["dot","dot2"].forEach(id => $(id).className = "dot" + (state === "ok" ? " ok" : state === "err" ? " err" : ""));
-  $("status-text").textContent = state === "ok" ? "متصل" : state === "err" ? "غير متصل" : "جاري الاتصال…";
+  $("status-text").textContent = state === "ok" ? "متصل" : state === "err" ? "غير متصل" : "جارٍ الاتصال…";
   $("status-detail").textContent = text;
   updateSend();
 }
 async function check(){
-  setStatus("wait","جاري فحص السيرفر…");
+  setStatus("wait","جارٍ فحص الخادم…");
   try {
     const res = await fetch(`${baseUrl()}/api/tags`);
-    if (!res.ok) return setStatus("err", `السيرفر رد بخطأ (HTTP ${res.status})`);
+    if (!res.ok) return setStatus("err", `استجاب الخادم بخطأ (HTTP ${res.status})`);
     const data = await res.json();
     const names = (data.models || []).map(m => m.name);
     const found = names.some(n => n === MODEL_NAME || n.startsWith(MODEL_NAME + ":"));
-    setStatus("ok", found ? "السيرفر متصل والموديل جاهز" : "السيرفر متصل بس الموديل مو موجود عليه");
+    setStatus("ok", found ? "الخادم متصل والنموذج جاهز" : "الخادم متصل لكن النموذج غير موجود عليه");
   } catch(_) {
-    setStatus("err", "ما قدرت أوصل للسيرفر. تأكد من الرابط");
+    setStatus("err", "تعذّر الوصول إلى الخادم. تحقق من الرابط");
   }
 }
 
@@ -415,7 +423,7 @@ async function generate(){
   const paint = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; if (busy) { paintAI(ai, true); toBottom(); } }); };
 
   try {
-    const res = await fetch(`${baseUrl()}/api/chat`, {
+    const res = await fetch(`${baseUrl()}/cys/chat`, {
       method:"POST", headers:{"Content-Type":"application/json"}, signal: controller.signal,
       body: JSON.stringify({ model:MODEL_NAME, messages:payload, stream:true, keep_alive:-1, think:false,
         options:{ num_ctx:4096, num_predict:768, temperature:0.3, top_p:0.9, repeat_penalty:1.1 } })
@@ -429,6 +437,8 @@ async function generate(){
       for (const line of lines) {
         if (!line.trim()) continue;
         let p; try { p = JSON.parse(line); } catch(_) { continue; }
+        if (p.sources) { ai.sources = p.sources; continue; }
+        if (p.error) throw new Error(p.error);
         const c = p.message && p.message.content;
         if (c) {
           if (!firstAt) firstAt = performance.now();
@@ -441,14 +451,14 @@ async function generate(){
         }
       }
     }
-    if (!ai.content.trim()) { ai.content = "ما رجع الموديل أي رد. جرّب مرة ثانية."; ai.error = true; }
+    if (!ai.content.trim()) { ai.content = "لم يُرجع النموذج أي رد. حاول مرة أخرى."; ai.error = true; }
     else ai.stats = `${((performance.now()-t0)/1000).toFixed(1)}s · ${ai.stats}`;
     if (!online) check();
   } catch (e) {
-    if (e.name === "AbortError") { ai.stats = "انوقف"; if (!ai.content) { ai.content = "وقّفت الرد."; ai.error = true; } }
+    if (e.name === "AbortError") { ai.stats = "أُوقف"; if (!ai.content) { ai.content = "تم إيقاف الرد."; ai.error = true; } }
     else {
-      if (!ai.content) { ai.content = "صار خطأ بالاتصال بالسيرفر. تأكد من الرابط في الإعدادات."; ai.error = true; }
-      ai.stats = "انقطع"; setStatus("err","انقطع الاتصال بالسيرفر");
+      if (!ai.content) { ai.content = "حدث خطأ في الاتصال بالخادم. تحقق من الرابط في الإعدادات."; ai.error = true; }
+      ai.stats = "انقطع الاتصال"; setStatus("err","انقطع الاتصال بالخادم");
     }
   } finally {
     clearInterval(timer); busy = false; controller = null;
@@ -461,7 +471,7 @@ const openSheet = v => document.getElementById("settings").classList.toggle("ope
 $("open-settings").onclick = () => openSheet(true);
 $("scrim").onclick = () => openSheet(false);
 $("test-btn").onclick = check;
-$("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("انحفظ الرابط"); openSheet(false); check(); };
+$("save-btn").onclick = () => { store.set(K_URL, baseUrl()); toast("تم حفظ الرابط"); openSheet(false); check(); };
 $("new-chat").onclick = () => {
   if (busy && controller) controller.abort();
   messages = []; save(); renderEmpty(); toast("محادثة جديدة");
